@@ -25,6 +25,21 @@ export interface OrderDeal {
     items: OrderItem[];
 }
 
+/** How the order was taxed; the seller details are filled in when it is billed. */
+export interface BillingDetails {
+    gst_scheme: 'REGULAR' | 'COMPOSITION' | 'UNREGISTERED';
+    prices_include_tax: boolean;
+    title?: string;
+    declaration?: string | null;
+    legal_name?: string;
+    store_name?: string;
+    address?: string | null;
+    phone?: string | null;
+    gstin?: string | null;
+    fssai_number?: string | null;
+    sac_code?: string;
+}
+
 export interface Order {
     id: string;
     order_number?: string;
@@ -38,6 +53,15 @@ export interface Order {
     change_amount?: number;
     change?: number;
     applied_coupon_code?: string;
+    delivery_charge?: number;
+    packaging_charge?: number;
+    taxable_value?: number | null;
+    cgst_amount?: number | null;
+    sgst_amount?: number | null;
+    round_off?: number | null;
+    invoice_number?: string | null;
+    invoice_date?: string | null;
+    billing_details?: BillingDetails | null;
     status: string;
     order_type: string;
     payment_method: string;
@@ -63,7 +87,7 @@ export interface OrderFilters {
     end_date?: string;
 }
 
-export const useOrders = (filters: OrderFilters) => {
+export const useOrders = (filters: OrderFilters, options?: { refetchInterval?: number }) => {
     return useQuery({
         queryKey: ['orders', filters],
         queryFn: async () => {
@@ -80,7 +104,7 @@ export const useOrders = (filters: OrderFilters) => {
             const { data } = await api.get<Order[]>(`/orders/?${params.toString()}`);
             return data;
         },
-        // refetchInterval: 10000, // Poll every 10 seconds for new orders
+        refetchInterval: options?.refetchInterval,
     });
 };
 
@@ -100,6 +124,32 @@ export const useUpdateOrderStatus = () => {
     return useMutation({
         mutationFn: async ({ id, status }: { id: string; status: string }) => {
             const { data } = await api.patch<Order>(`/orders/${id}`, { status });
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['store-stats'] });
+        },
+    });
+};
+
+/** Gives the order its invoice number the first time and returns it for printing. */
+export const useGenerateBill = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: string) => {
+            const { data } = await api.post<Order>(`/orders/${id}/bill`);
+            return data;
+        },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['orders'] }),
+    });
+};
+
+export const useMarkPaid = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (id: string) => {
+            const { data } = await api.patch<Order>(`/orders/${id}`, { payment_status: 'PAID' });
             return data;
         },
         onSuccess: () => {

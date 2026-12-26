@@ -19,8 +19,11 @@ import IconButton from "../../../components/common/IconButton";
 import { motion, AnimatePresence, useAnimation } from "motion/react";
 import CheckoutModal from "./CheckoutModal";
 import DraftOrdersModal from "./DraftOrdersModal";
-import { useCreateOrder } from "../api/posApi";
+import { useCreateOrder, useOrderPreview } from "../api/posApi";
+import { toOrderPayload } from "../utils/orderPayload";
+import BillLines from "./BillLines";
 import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../../../utils/api";
 
 
 interface CartItemCardProps {
@@ -222,21 +225,9 @@ const CartDealCard: React.FC<{ deal: any }> = ({ deal }) => {
 
 const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerClick?: () => void, onEditItem?: (item: CartItem) => void }> = ({ setIsCartOpen, onCustomerClick, onEditItem }) => {
     const dispatch = useAppDispatch();
-    const {
-        items,
-        deals,
-        customerName,
-        customerPhone,
-        customerAddress,
-        orderType,
-        paymentMode,
-        subtotal,
-        tax,
-        total,
-        discountAmount,
-        couponCode,
-        selectedStoreId
-    } = useAppSelector((state) => state.cart);
+    const cart = useAppSelector((state) => state.cart);
+    const { items, deals, customerName, customerPhone, orderType, paymentMode, couponCode } = cart;
+    const preview = useOrderPreview(toOrderPayload(cart));
 
     const cartCount = items.reduce((acc: number, item: CartItem) => acc + item.quantity, 0) +
         deals.reduce((acc: number, deal: any) => acc + deal.quantity, 0);
@@ -255,43 +246,14 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
         }
 
         try {
-            const orderData = {
-                store_id: selectedStoreId || '',
-                order_type: orderType,
-                payment_method: paymentMode,
-                status: 'DRAFT' as const,
-                guest_name: customerName,
-                guest_phone: customerPhone,
-                guest_address: customerAddress,
-                subtotal: subtotal,
-                sub_total: subtotal,
-                tax_amount: tax,
-                total_amount: total,
-                items: items.map(item => ({
-                    menu_item_id: item.id,
-                    variant_id: item.variantId,
-                    quantity: item.quantity,
-                    addons: item.selectedAddons.map(a => ({ addon_id: a.id }))
-                })),
-                deals: deals.map(deal => ({
-                    deal_id: deal.id,
-                    items: deal.items.map(item => ({
-                        menu_item_id: item.id,
-                        variant_id: item.variantId,
-                        quantity: item.quantity,
-                        addons: item.selectedAddons.map(a => ({ addon_id: a.id })),
-                        deal_selection_group_id: item.groupId || item.deal_selection_group_id,
-                        deal_selection_option_id: item.optionId || item.deal_selection_option_id,
-                    }))
-                }))
-            };
+            const orderData = { ...toOrderPayload(cart), status: 'DRAFT' as const };
 
             await createOrder(orderData);
             toast.success("Order saved as draft!");
             dispatch(clearCart());
         } catch (error) {
             console.error("Save Draft Error:", error);
-            toast.error("Failed to save draft");
+            toast.error(getApiErrorMessage(error, "Failed to save draft"));
         }
     };
 
@@ -336,7 +298,7 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
                             variant="ghost"
                             size="md"
                             onClick={handleSaveAsDraft}
-                            disabled={isSavingDraft || items.length === 0}
+                            disabled={isSavingDraft || (items.length === 0 && deals.length === 0)}
                             title="Save as Draft"
                         />
                     </div>
@@ -448,33 +410,15 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
 
                 {/* Summary */}
                 <div className="bg-neutral-50 dark:bg-neutral-800/50 rounded-2xl space-y-1.5 border border-zinc-100 dark:border-mauve-800">
-                    <div className="flex justify-between text-md text-gray-500 font-medium">
-                        <span>Subtotal</span>
-                        <span className="text-neutral-900 dark:text-zinc-300">₹{subtotal}</span>
-                    </div>
-                    <div className="flex justify-between text-md text-gray-500 font-medium">
-                        <span>Tax (5%)</span>
-                        <span className="text-neutral-900 dark:text-zinc-300">₹{tax.toFixed(2)}</span>
-                    </div>
-                    {discountAmount > 0 && (
-                        <div className="flex justify-between text-md text-emerald-600 font-semibold italic group relative">
-                            <span className="flex items-center gap-1">
-                                Discount ({couponCode})
-                                <button
-                                    onClick={() => dispatch(removeCoupon())}
-                                    className="text-red-500 opacity-0 group-hover:opacity-100 transition-opacity ml-1"
-                                    title="Remove Coupon"
-                                >
-                                    <i className="ri-close-circle-fill"></i>
-                                </button>
-                            </span>
-                            <span>- ₹{discountAmount.toFixed(2)}</span>
-                        </div>
+                    <BillLines preview={preview} />
+                    {couponCode && (
+                        <button
+                            onClick={() => dispatch(removeCoupon())}
+                            className="text-xs font-semibold text-red-500"
+                        >
+                            <i className="ri-close-circle-fill"></i> Remove coupon {couponCode}
+                        </button>
                     )}
-                    <div className="flex justify-between font-black text-lg text-neutral-900 dark:text-white pt-1.5 mt-1 border-t border-mauve-200 dark:border-zinc-700">
-                        <span>Total</span>
-                        <span className="text-indigo-600 dark:text-indigo-400">₹{total.toFixed(2)}</span>
-                    </div>
                 </div>
 
                 <Button

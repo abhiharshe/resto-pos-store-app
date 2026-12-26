@@ -6,6 +6,7 @@ import { Button } from '../../../components/common/Button';
 import { Store, StoreFormValues } from '../api/storesApi';
 import Card from '../../../components/common/Card';
 import { useNavigate } from 'react-router-dom';
+import { Select } from '../../../components/common/Select';
 import AssetUpload from '../../../components/common/AssetUpload';
 import { getMediaURL } from '../../../utils/api';
 
@@ -16,7 +17,17 @@ interface StoreFormProps {
     isLoading?: boolean;
 }
 
+const GST_SCHEMES = [
+    { value: 'REGULAR', label: 'Regular (5% GST)' },
+    { value: 'COMPOSITION', label: 'Composition scheme' },
+    { value: 'UNREGISTERED', label: 'Not registered for GST' },
+];
+
 const StoreSchema = Yup.object().shape({
+    gstin: Yup.string().matches(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, {
+        message: 'Enter the 15-character GSTIN', excludeEmptyString: true,
+    }),
+    fssai_number: Yup.string().matches(/^[0-9]{14}$/, { message: 'FSSAI number has 14 digits', excludeEmptyString: true }),
     name: Yup.string().required('Store name is required'),
     phone: Yup.string().required('Phone is required'),
     address: Yup.string().required('Address is required'),
@@ -25,8 +36,6 @@ const StoreSchema = Yup.object().shape({
         .min(2, 'Min 2 characters')
         .max(6, 'Max 6 characters')
         .matches(/^[A-Za-z0-9]+$/, 'Only alphanumeric characters allowed'),
-    tax_percentage: Yup.number().min(0, 'Min 0').max(100, 'Max 100'),
-    service_charge_percentage: Yup.number().min(0, 'Min 0').max(100, 'Max 100'),
 });
 
 export const StoreForm: React.FC<StoreFormProps> = ({ title, initialData, onSubmit, isLoading }) => {
@@ -36,8 +45,12 @@ export const StoreForm: React.FC<StoreFormProps> = ({ title, initialData, onSubm
         phone: initialData?.phone || '',
         address: initialData?.address || '',
         prefix: initialData?.prefix || '',
-        tax_percentage: initialData?.tax_percentage || 0,
-        service_charge_percentage: initialData?.service_charge_percentage || 0,
+        gst_scheme: initialData?.gst_scheme || 'REGULAR',
+        legal_name: initialData?.legal_name || '',
+        gstin: initialData?.gstin || '',
+        fssai_number: initialData?.fssai_number || '',
+        invoice_code: initialData?.invoice_code || '',
+        prices_include_tax: initialData?.prices_include_tax ?? false,
         opening_time: initialData?.opening_time || '',
         closing_time: initialData?.closing_time || '',
         logo_url: initialData?.logo_url || '',
@@ -73,7 +86,7 @@ export const StoreForm: React.FC<StoreFormProps> = ({ title, initialData, onSubm
                 <Formik
                     initialValues={initialValues}
                     validationSchema={StoreSchema}
-                    onSubmit={(values) => onSubmit(values)}
+                    onSubmit={(values) => onSubmit(values.gst_scheme === 'UNREGISTERED' ? { ...values, gstin: '' } : values)}
                     enableReinitialize
                 >
                     {({ errors, touched, setFieldValue, values }) => (
@@ -148,32 +161,63 @@ export const StoreForm: React.FC<StoreFormProps> = ({ title, initialData, onSubm
                                                 value={values.closing_time}
                                                 onChange={(e) => setFieldValue('closing_time', e.target.value)}
                                             />
-                                            <Input
-                                                label="Tax Percentage (%)"
-                                                name="tax_percentage"
-                                                type="number"
-                                                step="0.01"
-                                                min={0}
-                                                max={100}
-                                                placeholder="0.00"
-                                                value={values.tax_percentage}
-                                                onChange={(e) => setFieldValue('tax_percentage', e.target.value === '' ? '' : Number(e.target.value))}
-                                                error={touched.tax_percentage && errors.tax_percentage ? (errors.tax_percentage as string) : undefined}
-                                                helper="Applicable GST / VAT rate (0 - 100%)"
+                                        </div>
+                                    </div>
+
+                                    <div className="border-t border-mauve-200 dark:border-zinc-700 pt-6">
+                                        <h3 className="text-lg font-medium mb-4 text-neutral-900 dark:text-white">GST &amp; Billing</h3>
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <Select
+                                                label="GST Type"
+                                                options={GST_SCHEMES}
+                                                value={values.gst_scheme}
+                                                onChange={(val) => setFieldValue('gst_scheme', val)}
                                             />
                                             <Input
-                                                label="Service Charge (%)"
-                                                name="service_charge_percentage"
-                                                type="number"
-                                                step="0.01"
-                                                min={0}
-                                                max={100}
-                                                placeholder="0.00"
-                                                value={values.service_charge_percentage}
-                                                onChange={(e) => setFieldValue('service_charge_percentage', e.target.value === '' ? '' : Number(e.target.value))}
-                                                error={touched.service_charge_percentage && errors.service_charge_percentage ? (errors.service_charge_percentage as string) : undefined}
-                                                helper="Optional service fee rate (0 - 100%)"
+                                                label="Legal Business Name"
+                                                name="legal_name"
+                                                value={values.legal_name ?? ''}
+                                                onChange={(e) => setFieldValue('legal_name', e.target.value)}
+                                                helper="As on the GST certificate"
                                             />
+                                            {values.gst_scheme !== 'UNREGISTERED' && (
+                                                <Input
+                                                    label="GSTIN"
+                                                    name="gstin"
+                                                    maxLength={15}
+                                                    value={values.gstin ?? ''}
+                                                    onChange={(e) => setFieldValue('gstin', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                                                    error={touched.gstin && errors.gstin ? (errors.gstin as string) : undefined}
+                                                />
+                                            )}
+                                            <Input
+                                                label="FSSAI Licence Number"
+                                                name="fssai_number"
+                                                inputMode="numeric"
+                                                maxLength={14}
+                                                value={values.fssai_number ?? ''}
+                                                onChange={(e) => setFieldValue('fssai_number', e.target.value.replace(/\D/g, ''))}
+                                                error={touched.fssai_number && errors.fssai_number ? (errors.fssai_number as string) : undefined}
+                                            />
+                                            <Input
+                                                label="Invoice Code (up to 4 characters)"
+                                                name="invoice_code"
+                                                maxLength={4}
+                                                value={values.invoice_code ?? ''}
+                                                onChange={(e) => setFieldValue('invoice_code', e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                                                helper="Starts every invoice number. Must differ between stores."
+                                            />
+                                            {values.gst_scheme === 'REGULAR' && (
+                                                <label className="flex items-center gap-3 cursor-pointer md:self-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="h-4 w-4 accent-indigo-600"
+                                                        checked={values.prices_include_tax}
+                                                        onChange={(e) => setFieldValue('prices_include_tax', e.target.checked)}
+                                                    />
+                                                    <span className="text-sm text-neutral-900 dark:text-white">Menu prices already include GST</span>
+                                                </label>
+                                            )}
                                         </div>
                                     </div>
 

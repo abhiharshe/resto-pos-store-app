@@ -4,6 +4,7 @@ import { StoreForm } from '../components/StoreForm';
 import { StoreChargesOverride } from '../components/StoreChargesOverride';
 import { StoreMaintenanceCard } from '../components/StoreMaintenanceCard';
 import toast from 'react-hot-toast';
+import { getApiErrorMessage } from '../../../utils/api';
 import Container from '../../../components/shared/Container';
 
 const StoreEdit = () => {
@@ -20,7 +21,7 @@ const StoreEdit = () => {
         toast.promise(promise, {
             loading: 'Updating store...',
             success: 'Store updated successfully!',
-            error: 'Failed to update store.',
+            error: (err) => getApiErrorMessage(err, 'Failed to update store.'),
         });
 
         try {

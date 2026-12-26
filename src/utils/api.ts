@@ -1,8 +1,8 @@
 import axios from 'axios';
 import { store } from '../app/store';
-import { logOut, updateAccessToken } from '../features/auth/slices/authSlice';
+import { logOut, setCredentials } from '../features/auth/slices/authSlice';
 
-const getBaseURL = () => {
+export const getBaseURL = () => {
     let url = import.meta.env.VITE_APP_API_URL || 'http://127.0.0.1:8000/api/v1';
     if (!url.endsWith('/')) {
         url += '/';
@@ -64,6 +64,16 @@ const onRefreshError = (error: any) => {
     refreshErrorSubscribers = [];
 };
 
+// The server issues a new refresh token each time; keep it so active users stay signed in
+const requestNewTokens = async (refreshToken: string): Promise<string> => {
+    // getBaseURL() already ends with '/'
+    const { data } = await axios.post(`${getBaseURL()}auth/refresh-token`, {
+        refresh_token: refreshToken,
+    });
+    store.dispatch(setCredentials({ accessToken: data.access_token, refreshToken: data.refresh_token }));
+    return data.access_token;
+};
+
 // Request interceptor to add the access token and handle proactive refresh
 api.interceptors.request.use(
     async (config) => {
@@ -83,11 +93,7 @@ api.interceptors.request.use(
                 isRefreshing = true;
                 try {
                     console.log('Token expired, attempting proactive refresh...');
-                    const response = await axios.post(`${api.defaults.baseURL}/auth/refresh-token`, {
-                        refresh_token: refreshToken,
-                    });
-                    const { access_token } = response.data;
-                    store.dispatch(updateAccessToken(access_token));
+                    const access_token = await requestNewTokens(refreshToken);
                     isRefreshing = false;
                     onRefreshed(access_token);
                     token = access_token;
@@ -147,11 +153,7 @@ api.interceptors.response.use(
 
             try {
                 console.log('Caught 401, attempting refresh fallback...');
-                const response = await axios.post(`${api.defaults.baseURL}/auth/refresh-token`, {
-                    refresh_token: refreshToken,
-                });
-                const { access_token } = response.data;
-                store.dispatch(updateAccessToken(access_token));
+                const access_token = await requestNewTokens(refreshToken);
                 originalRequest.headers.Authorization = `Bearer ${access_token}`;
                 return api(originalRequest);
             } catch (refreshError) {

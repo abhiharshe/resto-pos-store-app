@@ -3,10 +3,13 @@ import { useGetGlobalPackagingConfig, useUpdateGlobalPackagingConfig, PackagingR
 import { Button } from '../../../components/common/Button';
 import IconButton from '../../../components/common/IconButton';
 import { toast } from 'react-hot-toast';
+import { useAppSelector } from '../../../app/hooks';
 
 const PackagingSettings: React.FC = () => {
     const { data: config, isLoading } = useGetGlobalPackagingConfig();
     const updateMutation = useUpdateGlobalPackagingConfig();
+    // Global charges affect every store, so the backend only lets a Super Admin save them
+    const canSave = useAppSelector((state) => state.auth.user?.role === 'SUPER_ADMIN');
 
     const [rules, setRules] = useState<PackagingRule[]>([]);
     const [isActive, setIsActive] = useState<boolean>(true);
@@ -225,7 +228,7 @@ const PackagingSettings: React.FC = () => {
             </div>
 
             <div className="flex justify-end pt-4">
-                <Button type="submit" isLoading={updateMutation.isPending} icon="ri-save-line">
+                <Button type="submit" isLoading={updateMutation.isPending} icon="ri-save-line" disabled={!canSave} title={canSave ? undefined : 'Only a Super Admin can change global charges'}>
                     Save Global Packaging Settings
                 </Button>
             </div>

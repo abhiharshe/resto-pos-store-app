@@ -6,6 +6,7 @@ import {
     PermissionModule,
 } from '../api/permissionsApi';
 import toast from 'react-hot-toast';
+import { useAppSelector } from '../../../app/hooks';
 
 const EDITABLE_ROLES = [
     { key: 'STORE_ADMIN', label: 'Store Admin', icon: 'ri-admin-line', color: 'indigo' },
@@ -18,6 +19,8 @@ export const RolePermissionsGrid: React.FC = () => {
     const { data: modules, isLoading: modulesLoading } = usePermissionModules();
     const { data: rolePermissions, isLoading: rolesLoading } = useRolePermissions();
     const updateRoleMutation = useUpdateRolePermissions();
+    // Roles are shared by every store, so only a Super Admin can save them
+    const canSave = useAppSelector((state) => state.auth.user?.role === 'SUPER_ADMIN');
 
     const [selectedRole, setSelectedRole] = useState<string>('STORE_ADMIN');
     const [rolePermMap, setRolePermMap] = useState<Record<string, string[]>>({});
@@ -163,7 +166,8 @@ export const RolePermissionsGrid: React.FC = () => {
                         <button
                             type="button"
                             onClick={handleSave}
-                            disabled={updateRoleMutation.isPending}
+                            disabled={!canSave || updateRoleMutation.isPending}
+                            title={canSave ? undefined : 'Only a Super Admin can change role permissions'}
                             className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-medium text-xs shadow-sm transition-colors disabled:opacity-50"
                         >
                             <i className={`ri-save-line ${updateRoleMutation.isPending ? 'animate-spin' : ''}`} />

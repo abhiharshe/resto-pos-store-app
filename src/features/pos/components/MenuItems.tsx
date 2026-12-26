@@ -195,7 +195,7 @@ const MenuItems: React.FC<MenuItemNavigationProps> = ({ editingCartItem, onEditC
                 ? Number(matchingOption.additional_price || 0)
                 : Number((() => {
                     if (!selectedStoreId) return variant.price;
-                    const sp = variant.store_prices?.find((p: any) => String(p.store_id) === String(selectedStoreId));
+                    const sp = variant.store_prices?.find((p: any) => String(p.store_id) === String(selectedStoreId) && p.is_active !== false);
                     return sp ? sp.price : variant.price;
                 })());
 

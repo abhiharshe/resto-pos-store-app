@@ -60,7 +60,7 @@ const ItemCustomizer: React.FC<ItemCustomizerProps> = ({
     const getVariantPriceInfo = (variant: any) => {
         const regularPrice = (() => {
             if (!selectedStoreId) return variant.price;
-            const storePrice = variant.store_prices?.find((sp: any) => String(sp.store_id) === String(selectedStoreId));
+            const storePrice = variant.store_prices?.find((sp: any) => String(sp.store_id) === String(selectedStoreId) && sp.is_active !== false);
             return storePrice ? storePrice.price : variant.price;
         })();
 

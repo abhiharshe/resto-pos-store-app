@@ -103,7 +103,7 @@ const initialState: CartState = {
     subtotal: 0,
     tax: 0,
     total: 0,
-    deliveryDistanceKm: 0,
+    deliveryDistanceKm: 5,
 };
 
 const applyPromotions = (state: CartState) => {
@@ -115,10 +115,8 @@ const applyPromotions = (state: CartState) => {
         item.discountedPrice = undefined;
     });
 
-    if (!state.activePromotions || state.activePromotions.length === 0) return;
-
     // 3. Apply ITEM_DISCOUNT promotions
-    state.activePromotions.filter(p => p.type === 'ITEM_DISCOUNT').forEach(promo => {
+    state.activePromotions?.filter(p => p.type === 'ITEM_DISCOUNT').forEach(promo => {
         state.items.forEach(item => {
             if (item.id === promo.buy_item_id) {
                 const discount = (item.price * (promo.discount_percentage / 100));
@@ -127,7 +125,7 @@ const applyPromotions = (state: CartState) => {
         });
     });
 
-    // 4. Update totalItemPrice for all non-promo items
+    // 4. Update totalItemPrice for all non-promo items (needed with or without promotions)
     state.items.forEach(item => {
         const effectivePrice = item.discountedPrice ?? item.price;
         const addonsPrice = item.selectedAddons.reduce((acc, a) => acc + a.price, 0);
@@ -135,7 +133,7 @@ const applyPromotions = (state: CartState) => {
     });
 
     // 5. Apply BXGY promotions
-    state.activePromotions.filter(p => p.type === 'BXGY').forEach(promo => {
+    state.activePromotions?.filter(p => p.type === 'BXGY').forEach(promo => {
         if (!promo.buy_item_id || !promo.get_item_id) return;
 
         const triggerItems = state.items.filter(item => item.id === promo.buy_item_id && !item.isPromoItem);
@@ -278,6 +276,13 @@ const cartSlice = createSlice({
         },
         setOrderType: (state, action: PayloadAction<CartState['orderType']>) => {
             state.orderType = action.payload;
+            // Pickup and delivery need someone to call, so they are never walk-in
+            if (action.payload !== 'DINE_IN' && state.isWalkIn) {
+                state.isWalkIn = false;
+                if (state.customerName === 'Walk-In Customer') state.customerName = '';
+            } else if (action.payload === 'DINE_IN' && !state.customerName && !state.customerPhone) {
+                state.isWalkIn = true;
+            }
         },
         setDeliveryDistance: (state, action: PayloadAction<number>) => {
             state.deliveryDistanceKm = action.payload;

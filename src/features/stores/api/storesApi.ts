@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../../../utils/api';
 
+export type GstScheme = 'REGULAR' | 'COMPOSITION' | 'UNREGISTERED';
+
 export interface Store {
     id: string;
     name: string;
@@ -9,6 +11,12 @@ export interface Store {
     prefix: string;
     tax_percentage?: number;
     service_charge_percentage?: number;
+    gst_scheme?: GstScheme;
+    legal_name?: string | null;
+    gstin?: string | null;
+    fssai_number?: string | null;
+    invoice_code?: string | null;
+    prices_include_tax?: boolean;
     logo_url?: string;
     banner_url?: string;
     opening_time?: string;
@@ -30,6 +38,12 @@ export interface StoreFormValues {
     prefix: string;
     tax_percentage?: number;
     service_charge_percentage?: number;
+    gst_scheme?: GstScheme;
+    legal_name?: string | null;
+    gstin?: string | null;
+    fssai_number?: string | null;
+    invoice_code?: string | null;
+    prices_include_tax?: boolean;
     logo_url?: string;
     banner_url?: string;
     logo_file?: File | null;

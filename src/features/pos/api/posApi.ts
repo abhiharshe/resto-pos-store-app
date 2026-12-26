@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import api from "../../../utils/api";
 
 export interface SelectedAddon {
@@ -13,7 +13,7 @@ export interface MenuItemVariant {
     name: string;
     price: number;
     is_serving: boolean;
-    store_prices?: { id: string; store_id: string; price: number }[];
+    store_prices?: { id: string; store_id: string; price: number; is_active?: boolean }[];
 }
 
 export interface MenuItemProps {
@@ -109,6 +109,7 @@ export interface OrderItemCreate {
 
 export interface OrderDealCreate {
     deal_id: string;
+    quantity: number;
     items: OrderItemCreate[];
 }
 
@@ -128,6 +129,7 @@ export interface OrderCreate {
     cash_received?: number;
     change_amount?: number;
     change?: number;
+    delivery_distance_km?: number;
     items: OrderItemCreate[];
     deals?: OrderDealCreate[];
     coupon_code?: string;
@@ -150,6 +152,7 @@ export interface OrderResponse {
     guest_phone?: string;
     guest_address?: string;
     items: any[];
+    deals?: any[];
 }
 
 export interface StoreResponse {
@@ -208,6 +211,49 @@ export const useOrders = (params: { store_id: string; status?: string }) => {
             return data;
         },
     });
+};
+
+export interface OrderPreview {
+    subtotal: number;
+    discount_amount: number;
+    packaging_charge: number;
+    delivery_charge: number;
+    taxable_value: number;
+    cgst_amount: number;
+    sgst_amount: number;
+    tax_amount: number;
+    round_off: number;
+    total_amount: number;
+    gst_scheme: 'REGULAR' | 'COMPOSITION' | 'UNREGISTERED';
+    prices_include_tax: boolean;
+}
+
+export const useOrderPreview = (order: OrderCreate) => {
+    const hasLines = order.items.length > 0 || (order.deals?.length ?? 0) > 0;
+    // Name, address and payment mode do not change the price, so they stay out of the key
+    const priced: OrderCreate = {
+        store_id: order.store_id,
+        order_type: order.order_type,
+        payment_method: 'CASH',
+        items: order.items,
+        deals: order.deals,
+        delivery_distance_km: order.delivery_distance_km,
+        coupon_code: order.coupon_code,
+        guest_phone: order.coupon_code ? order.guest_phone : undefined,
+    };
+    const query = useQuery({
+        queryKey: ['order-preview', priced],
+        queryFn: async () => {
+            const { data } = await api.post<OrderPreview>('orders/preview', priced);
+            return data;
+        },
+        enabled: hasLines && !!order.store_id,
+        placeholderData: keepPreviousData,
+        retry: false,
+        staleTime: 0,
+    });
+    // An emptied cart must not keep showing the last total
+    return { ...query, data: hasLines ? query.data : undefined };
 };
 
 export const useCreateOrder = () => {

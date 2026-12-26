@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useCreateStore, StoreFormValues } from '../api/storesApi';
 import { StoreForm } from '../components/StoreForm';
 import toast from 'react-hot-toast';
+import { getApiErrorMessage } from '../../../utils/api';
 import Container from '../../../components/shared/Container';
 
 const StoreCreatePage = () => {
@@ -14,7 +15,7 @@ const StoreCreatePage = () => {
         toast.promise(promise, {
             loading: 'Creating store...',
             success: 'Store created successfully!',
-            error: 'Failed to create store.',
+            error: (err) => getApiErrorMessage(err, 'Failed to create store.'),
         });
 
         try {

@@ -13,6 +13,14 @@ interface KdsCardProps {
     onViewDetails: (order: Order) => void;
 }
 
+// Cooks must see add-ons on the card itself, not behind a tap
+const AddonLines = ({ addons }: { addons: Order['items'][number]['addons'] }) =>
+    addons?.length ? (
+        <span className="block text-sm font-semibold text-amber-700 dark:text-amber-400">
+            {addons.map((addon) => `+ ${addon.name}`).join(', ')}
+        </span>
+    ) : null;
+
 export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails }) => {
     const updateItemStatus = useUpdateOrderItemStatus();
     const updateOrderStatus = useUpdateOrderStatus();
@@ -159,6 +167,7 @@ export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails }) => {
                                                 {item.variant_name}
                                             </span>
                                         )}
+                                        <AddonLines addons={item.addons} />
                                     </div>
                                     <button
                                         onClick={() => handleItemStatusChange(item.id, item.status as OrderItemStatus)}
@@ -190,6 +199,7 @@ export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails }) => {
                                     {item.variant_name}
                                 </span>
                             )}
+                            <AddonLines addons={item.addons} />
                         </div>
 
                         <div className="flex items-center gap-2 flex-shrink-0">

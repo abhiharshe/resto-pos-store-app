@@ -1,19 +1,16 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useOrder, OrderDeal, OrderItem } from '../api/ordersApi';
+import { useOrder } from '../api/ordersApi';
 import IconButton from '../../../components/common/IconButton';
 import { Button } from '../../../components/common/Button';
 import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useGetSettingsQuery } from '../../settings/api/settingsApi';
 import moment from 'moment';
-import React from 'react';
-import { getMediaURL } from '../../../utils/api';
+import BillActions from '../components/BillActions';
 import { formatCurrencySymbol } from '../../../utils/currency';
 
 const OrderShow = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const [showPrintPreview, setShowPrintPreview] = React.useState(false);
-
     const { data: globalSettings } = useGetSettingsQuery();
 
     const currency = formatCurrencySymbol(globalSettings?.currency);
@@ -53,7 +50,7 @@ const OrderShow = () => {
                     />
                     <div>
                         <h1 className="text-2xl font-semibold text-neutral-900 dark:text-white flex items-center gap-3">
-                            <span>Order #{order.id}</span>
+                            <span>Order {order.order_number ?? order.id}</span>
                             <span className="px-2 py-1 border border-green-700 text-green-700 bg-gray-200 text-sm rounded-full">{order.order_type}</span>
                         </h1>
                         <p className="text-sm text-zinc-500 mt-1">
@@ -62,9 +59,7 @@ const OrderShow = () => {
                     </div>
                 </div>
                 <div className="flex items-center gap-3">
-                    <Button variant="outline" onClick={() => setShowPrintPreview(true)}>
-                        <i className="ri-printer-line mr-2"></i> Print Receipt
-                    </Button>
+                    <BillActions order={order} />
                 </div>
             </div>
 
@@ -262,6 +257,24 @@ const OrderShow = () => {
                                     <span className="font-medium">+<span className='text-xs me-1'>{currency}</span>{order.tax_amount.toFixed(2)}</span>
                                 </div>
                             )}
+                            {!!order.packaging_charge && (
+                                <div className="flex justify-between text-sm text-zinc-500">
+                                    <span>Packaging</span>
+                                    <span className="font-medium">{currency}{order.packaging_charge.toFixed(2)}</span>
+                                </div>
+                            )}
+                            {!!order.delivery_charge && (
+                                <div className="flex justify-between text-sm text-zinc-500">
+                                    <span>Delivery</span>
+                                    <span className="font-medium">{currency}{order.delivery_charge.toFixed(2)}</span>
+                                </div>
+                            )}
+                            {!!order.round_off && (
+                                <div className="flex justify-between text-sm text-zinc-500">
+                                    <span>Round off</span>
+                                    <span className="font-medium">{currency}{order.round_off.toFixed(2)}</span>
+                                </div>
+                            )}
                             {order.service_charge > 0 && (
                                 <div className="flex justify-between text-sm">
                                     <span className="text-zinc-400">Service Charge</span>
@@ -301,212 +314,8 @@ const OrderShow = () => {
                 </p>
             </div>
 
-            {/* Print Preview Overlay */}
-            {showPrintPreview && (
-                <div className="fixed inset-0 z-100 bg-neutral-900/90 backdrop-blur-sm flex items-center justify-center p-4 print:hidden">
-                    <div className="bg-white dark:bg-neutral-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl flex flex-col h-[90vh]">
-                        <div className="p-4 border-b dark:border-zinc-700 flex justify-between items-center">
-                            <h3 className="font-semibold flex items-center gap-2">
-                                <i className="ri-printer-line text-indigo-500"></i>
-                                Print Preview
-                            </h3>
-                            <button onClick={() => setShowPrintPreview(false)} className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors">
-                                <i className="ri-close-line text-xl"></i>
-                            </button>
-                        </div>
-
-                        <div className="p-4 grow overflow-y-auto">
-                            <PosReceiptContent order={order} settings={globalSettings} currency={currency} standaloneItems={standaloneItems} />
-                        </div>
-
-                        <div className="p-4 border-t border-zinc-400 dark:border-zinc-700 flex gap-3">
-                            <Button variant="outline" className="flex-1" onClick={() => setShowPrintPreview(false)}>
-                                <i className="ri-arrow-left-line mr-2"></i> Back
-                            </Button>
-                            <Button variant="primary" className="flex-1" onClick={() => window.print()}>
-                                <i className="ri-printer-line mr-2"></i> Confirm Print
-                            </Button>
-                        </div>
-                    </div>
-                </div>
-            )}
-
-            {/* Real POS Receipt - Hidden in UI, visible when printing */}
-            <div id="pos-receipt" className="hidden print:block font-mono text-black bg-white">
-                <PosReceiptContent order={order} settings={globalSettings} currency={currency} standaloneItems={standaloneItems} />
-                <style>{`
-                    @media print {
-                        body * {
-                            visibility: hidden;
-                        }
-                        #pos-receipt, #pos-receipt * {
-                            visibility: visible;
-                        }
-                        #pos-receipt {
-                            position: absolute;
-                            left: 0;
-                            top: 0;
-                            width: 80mm !important;
-                            padding: 10mm;
-                            margin: 0;
-                            display: block !important;
-                        }
-                        @page {
-                            size: 80mm auto;
-                            margin: 0;
-                        }
-                    }
-                `}</style>
-            </div>
         </div>
     );
 };
-
-// Helper sub-component for Receipt Content
-const PosReceiptContent = ({ order, settings, currency, standaloneItems }: { order: any, settings: any, currency: string, standaloneItems: any[] }) => (
-    <div className="w-full font-mono text-black bg-white p-4">
-        {/* Header */}
-        <div className="text-center space-y-2">
-            {settings?.receipt_logo_url && (
-                <img src={getMediaURL(settings.receipt_logo_url)} alt="Logo" className="w-12 h-12 mx-auto object-contain mb-2" />
-            )}
-            <h2 className="text-lg font-semibold uppercase tracking-tight">{settings?.receipt_header || 'RESTAURANT'}</h2>
-            <div className="text-[10px]">
-                <p>{order.store?.name}</p>
-                <p>{order.store?.address}</p>
-                <p>Tel: {order.store?.phone || 'N/A'}</p>
-            </div>
-        </div>
-
-        <div className="border-t border-b border-black border-dashed py-2  space-y-1 text-[10px]">
-            <div className="flex justify-between">
-                <span>Order #:</span>
-                <span className="font-semibold">{order.order_number || `#${order.id}`}</span>
-            </div>
-            <div className="flex justify-between">
-                <span>Date:</span>
-                <span>{moment(order.created_at).format('DD MMM YY HH:mm')}</span>
-            </div>
-            <div className="flex justify-between">
-                <span>Type:</span>
-                <span className="font-semibold">{order.order_type}</span>
-            </div>
-            <div className="flex justify-between">
-                <span>Payment:</span>
-                <span>{order.payment_method} ({order.payment_status})</span>
-            </div>
-        </div>
-
-        {/* Customer Details */}
-        {(order.guest_name || order.guest_phone) && (
-            <div className=" text-[10px] space-y-0.5 border-b border-black border-dotted pb-2">
-                <p className="font-semibold uppercase mb-1 underline">Customer Info</p>
-                {order.guest_name && <p>{order.guest_name}</p>}
-                {order.guest_phone && <p>{order.guest_phone}</p>}
-                {order.guest_address && <p className="italic text-[9px]">{order.guest_address}</p>}
-            </div>
-        )}
-
-        {/* Items */}
-        <div className="">
-            <div className="flex justify-between font-semibold border-b border-black border-dashed pb-1 mb-2 text-[10px]">
-                <span className="w-8">QTY</span>
-                <span className="flex-1 text-left px-2">ITEM</span>
-                <span className="w-16 text-right">TOTAL</span>
-            </div>
-            <div className="space-y-3">
-                {/* Deals */}
-                {order.deals?.map((deal: OrderDeal) => (
-                    <div key={deal.id} className="space-y-1">
-                        <div className="flex justify-between font-semibold text-[10px]">
-                            <span className="w-8">1</span>
-                            <span className="flex-1 px-2 uppercase">{deal.deal_name}</span>
-                            <span className="w-16 text-right">{currency}{deal.total_price.toFixed(2)}</span>
-                        </div>
-                        <div className="pl-6 space-y-0.5 opacity-80 italic text-[9px]">
-                            {deal.items.map((item: OrderItem, idx: number) => (
-                                <div key={idx} className="flex justify-between">
-                                    <span>- {item.quantity}x {item.name} {item.variant_name !== 'Default' ? `(${item.variant_name})` : ''}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                ))}
-                {/* Standalone Items */}
-                {standaloneItems.map(item => (
-                    <div key={item.id} className="space-y-0.5">
-                        <div className="flex justify-between text-[11px]">
-                            <span className="w-8">{item.quantity}</span>
-                            <span className="flex-1 px-2">
-                                {item.name}
-                                {item.variant_name !== 'Default' && <span className="text-[9px] block">({item.variant_name})</span>}
-                            </span>
-                            <span className="w-16 text-right">{currency}{item.subtotal.toFixed(2)}</span>
-                        </div>
-                        {item.addons?.map((a: any) => (
-                            <div key={a.id} className="pl-8 text-[9px] flex justify-between opacity-70">
-                                <span>+ {a.name}</span>
-                                <span>{currency}{a.price.toFixed(2)}</span>
-                            </div>
-                        ))}
-                    </div>
-                ))}
-            </div>
-        </div>
-
-        {/* Billing Summary */}
-        <div className="border-t border-black border-dashed pt-2 space-y-1 text-right">
-            <div className="flex justify-between text-[10px]">
-                <span>Subtotal</span>
-                <span>{currency}{(order.subtotal ?? order.sub_total ?? (order.total_amount - order.tax_amount - order.service_charge + order.discount_amount)).toFixed(2)}</span>
-            </div>
-            {order.tax_amount > 0 && (
-                <div className="flex justify-between text-[10px]">
-                    <span>Tax</span>
-                    <span>{currency}{order.tax_amount.toFixed(2)}</span>
-                </div>
-            )}
-            {order.service_charge > 0 && (
-                <div className="flex justify-between text-[10px]">
-                    <span>Service Charge</span>
-                    <span>{currency}{order.service_charge.toFixed(2)}</span>
-                </div>
-            )}
-            {order.discount_amount > 0 && (
-                <div className="flex justify-between text-[10px]">
-                    <span>Discount {order.applied_coupon_code ? `(${order.applied_coupon_code})` : ''}</span>
-                    <span>-{currency}{order.discount_amount.toFixed(2)}</span>
-                </div>
-            )}
-            <div className="flex justify-between font-semibold text-[14px] border-t border-black border-double pt-2 mt-2">
-                <span>TOTAL</span>
-                <span>{currency}{order.total_amount.toFixed(2)}</span>
-            </div>
-            {order.payment_method === 'CASH' && order.cash_received != null && (
-                <div className="border-t border-black border-dotted pt-1 mt-1 space-y-0.5 text-[10px]">
-                    <div className="flex justify-between">
-                        <span>Cash Received</span>
-                        <span>{currency}{order.cash_received.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between font-semibold">
-                        <span>Change</span>
-                        <span>{currency}{(order.change_amount ?? order.change ?? 0).toFixed(2)}</span>
-                    </div>
-                </div>
-            )}
-        </div>
-
-        {/* Footer */}
-        <div className="text-center space-y-3">
-            {settings?.receipt_footer && (
-                <p className="text-[10px] whitespace-pre-line">{settings.receipt_footer}</p>
-            )}
-            <div className="border-t border-black border-dashed pt-4 opacity-50 text-[8px] uppercase tracking-widest italic">
-                Scan to Rate & Review (Coming Soon)
-            </div>
-            <p className="text-[9px] font-semibold">Thank You! Visit Again</p>
-        </div>
-    </div>
-);
 
 export default OrderShow;

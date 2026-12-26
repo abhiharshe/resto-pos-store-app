@@ -3,10 +3,13 @@ import { useGetGlobalDeliveryConfig, useUpdateGlobalDeliveryConfig, DeliveryConf
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { toast } from 'react-hot-toast';
+import { useAppSelector } from '../../../app/hooks';
 
 const DeliverySettings: React.FC = () => {
     const { data: config, isLoading } = useGetGlobalDeliveryConfig();
     const updateMutation = useUpdateGlobalDeliveryConfig();
+    // Global charges affect every store, so the backend only lets a Super Admin save them
+    const canSave = useAppSelector((state) => state.auth.user?.role === 'SUPER_ADMIN');
 
     const [chargeType, setChargeType] = useState<'FIXED' | 'PER_KM'>('FIXED');
     const [fixedCharge, setFixedCharge] = useState<number | string>(50);
@@ -193,7 +196,7 @@ const DeliverySettings: React.FC = () => {
             </div>
 
             <div className="flex justify-end pt-4">
-                <Button type="submit" isLoading={updateMutation.isPending} icon="ri-save-line">
+                <Button type="submit" isLoading={updateMutation.isPending} icon="ri-save-line" disabled={!canSave} title={canSave ? undefined : 'Only a Super Admin can change global charges'}>
                     Save Global Delivery Settings
                 </Button>
             </div>

@@ -16,7 +16,7 @@ const StoreSelectionModal: React.FC<StoreSelectionModalProps> = ({ isOpen, onClo
     if (!isOpen) return null;
 
     const handleSelect = (store: StoreResponse) => {
-        dispatch(setSelectedStore({ id: store.id, name: store.name }));
+        dispatch(setSelectedStore(store));
         onClose();
     };
 

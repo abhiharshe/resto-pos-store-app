@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useOrders, Order } from '../../orders/api/ordersApi';
+import { getBaseURL } from '../../../utils/api';
 import { useStores } from '../../stores/api/storesApi';
 import { KdsCard } from '../components/KdsCard';
 import { Select } from '../../../components/common/Select';
@@ -15,7 +16,7 @@ const KdsPage: React.FC = () => {
     const navigate = useNavigate();
     const dispatch = useAppDispatch();
     const { theme } = useAppSelector((state) => state.ui);
-    const { user } = useAppSelector((state) => state.auth);
+    const { user, accessToken } = useAppSelector((state) => state.auth);
     const queryClient = useQueryClient();
     const { data: stores, isLoading: storesLoading } = useStores();
     const [selectedStoreId, setSelectedStoreId] = useState<string>('');
@@ -34,27 +35,42 @@ const KdsPage: React.FC = () => {
     // Fetch active orders (those not completed or cancelled)
     const { data: orders, isLoading: ordersLoading } = useOrders({
         store_id: selectedStoreId || undefined,
-    });
+    }, { refetchInterval: 10000 }); // safety net when the live connection is unavailable
 
-    // Real-time updates via WebSocket
+    // Real-time updates via WebSocket, reconnecting if the connection drops
     useEffect(() => {
-        if (!selectedStoreId) return;
+        if (!selectedStoreId || !accessToken) return;
 
-        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const host = window.location.hostname === 'localhost' ? 'localhost:8000' : window.location.host;
-        const wsUrl = `${protocol}//${host}/api/v1/ws/kitchen/${selectedStoreId}`;
+        const apiUrl = new URL(getBaseURL(), window.location.origin);
+        apiUrl.protocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${apiUrl.href}ws/kitchen/${selectedStoreId}?token=${encodeURIComponent(accessToken)}`;
 
-        const ws = new WebSocket(wsUrl);
+        let ws: WebSocket;
+        let retry: ReturnType<typeof setTimeout>;
+        let closed = false;
+        const refresh = () => queryClient.invalidateQueries({ queryKey: ['orders'] });
 
-        ws.onmessage = (event) => {
-            const data = JSON.parse(event.data);
-            if (['new_order', 'order_updated', 'order_item_updated'].includes(data.type)) {
-                queryClient.invalidateQueries({ queryKey: ['orders'] });
-            }
+        const connect = () => {
+            ws = new WebSocket(wsUrl);
+            ws.onopen = () => { refresh(); };
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                if (['new_order', 'order_updated', 'order_item_updated'].includes(data.type)) {
+                    refresh();
+                }
+            };
+            ws.onclose = () => {
+                if (!closed) retry = setTimeout(connect, 5000);
+            };
         };
+        connect();
 
-        return () => ws.close();
-    }, [selectedStoreId, queryClient]);
+        return () => {
+            closed = true;
+            clearTimeout(retry);
+            ws.close();
+        };
+    }, [selectedStoreId, accessToken, queryClient]);
 
     // Filter orders to show only those being prepared (not completed/cancelled)
     const kdsOrders = useMemo(() => {

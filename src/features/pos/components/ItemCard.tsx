@@ -26,7 +26,7 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
 
     const getVariantPrice = (variant: any) => {
         if (!selectedStoreId) return variant.price;
-        const storePrice = variant.store_prices?.find((sp: any) => sp.store_id === selectedStoreId);
+        const storePrice = variant.store_prices?.find((sp: any) => sp.store_id === selectedStoreId && sp.is_active !== false);
         return storePrice ? storePrice.price : variant.price;
     };
 

@@ -39,7 +39,12 @@ const Pos = () => {
     useEffect(() => {
         // 1. If user has a fixed store_id, auto-select it and don't allow changes
         if (user?.store_id && selectedStoreId !== user.store_id) {
-            dispatch(setSelectedStore({ id: user.store_id, name: user.store?.name || 'Allocated Store' }));
+            dispatch(setSelectedStore({
+                id: user.store_id,
+                name: user.store?.name || 'Allocated Store',
+                tax_percentage: user.store?.tax_percentage,
+                service_charge_percentage: user.store?.service_charge_percentage,
+            }));
             setIsStoreModalOpen(false);
         }
         // 2. If no store selected and cart is empty, show modal (for unallocated users)

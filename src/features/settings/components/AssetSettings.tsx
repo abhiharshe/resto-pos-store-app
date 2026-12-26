@@ -41,6 +41,7 @@ const AssetSettings = () => {
                 <div>
                     <h3 className="text-lg font-semibold text-neutral-900 dark:text-zinc-100 mb-1">Storage Configuration</h3>
                     <p className="text-sm text-zinc-500">Choose where your assets (images, documents) are stored.</p>
+                    <p className="text-sm text-zinc-500">Saved keys are never shown again. Leave a key field blank to keep the saved value.</p>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

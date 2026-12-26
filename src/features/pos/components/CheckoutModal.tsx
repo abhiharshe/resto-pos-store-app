@@ -8,15 +8,20 @@ import {
     updateCustomerDetails,
     applyCoupon,
     removeCoupon,
-    toggleWalkIn
+    toggleWalkIn,
+    setDeliveryDistance
 } from "../slices/cartSlice";
 import { Button } from "../../../components/common/Button";
 import IconButton from "../../../components/common/IconButton";
 import { PhoneInput } from "../../../components/common/PhoneInput";
-import { useCreateOrder, useUpdateOrderStatus } from "../api/posApi";
+import { useCreateOrder, useUpdateOrderStatus, useOrderPreview } from "../api/posApi";
+import { toOrderPayload } from "../utils/orderPayload";
+import BillLines from "./BillLines";
+import BillActions from "../../orders/components/BillActions";
+import type { Order } from "../../orders/api/ordersApi";
 import { useValidateCoupon } from "../../coupons/api/couponsApi";
-import { useCalculateOrderPreview } from "../../settings/api/chargesApi";
 import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../../../utils/api";
 
 interface CheckoutModalProps {
     isOpen: boolean;
@@ -27,8 +32,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     const dispatch = useAppDispatch();
     const createOrderMutation = useCreateOrder();
     const updateOrderStatusMutation = useUpdateOrderStatus();
-    const calculatePreviewMutation = useCalculateOrderPreview();
-
+    const cart = useAppSelector((state) => state.cart);
     const {
         items,
         deals,
@@ -39,56 +43,27 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
         isWalkIn,
         orderType,
         paymentMode,
-        subtotal,
-        tax,
-        total,
-        discountAmount,
         couponCode: appliedCouponCode,
         selectedStoreId,
-    } = useAppSelector((state) => state.cart);
+        deliveryDistanceKm,
+    } = cart;
+    const preview = useOrderPreview(toOrderPayload(cart));
+    const bill = preview.data;
 
-    const [distanceKm, setDistanceKm] = useState<string>("5");
-    const [calculatedFees, setCalculatedFees] = useState<{
-        net_food_value: number;
-        packaging_charge: number;
-        packaging_charge_source: string;
-        delivery_charge: number;
-        delivery_charge_source: string;
-        tax_amount: number;
-        service_charge: number;
-        total_amount: number;
-    } | null>(null);
+    // Holds the text only while typing, so the field can be emptied
+    const [typedDistance, setDistanceKm] = useState<string | null>(null);
+    const distanceKm = typedDistance ?? String(deliveryDistanceKm ?? 5);
 
     const [cashReceived, setCashReceived] = useState<string>("");
     const [change, setChange] = useState<number>(0);
     const [couponInput, setCouponInput] = useState<string>("");
+    const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
     const [touched, setTouched] = useState({ name: false, phone: false, address: false, distance: false });
     const [showErrors, setShowErrors] = useState(false);
 
-    // Fetch calculation preview whenever cart, orderType, or distanceKm changes
-    useEffect(() => {
-        if (!isOpen || !selectedStoreId) return;
-
-        const timer = setTimeout(async () => {
-            try {
-                const res = await calculatePreviewMutation.mutateAsync({
-                    store_id: String(selectedStoreId),
-                    order_type: orderType,
-                    subtotal: subtotal,
-                    discount_amount: discountAmount,
-                    distance_km: orderType === 'DELIVERY' ? parseFloat(distanceKm) || 0 : undefined,
-                    coupon_code: appliedCouponCode || undefined,
-                });
-                setCalculatedFees(res);
-            } catch (e) {
-                console.error("Preview calculation failed", e);
-            }
-        }, 200);
-
-        return () => clearTimeout(timer);
-    }, [isOpen, selectedStoreId, orderType, subtotal, discountAmount, distanceKm, appliedCouponCode]);
-
-    const effectiveTotal = calculatedFees ? calculatedFees.total_amount : total;
+    const effectiveTotal = bill?.total_amount ?? 0;
+    // Never take money against a total that is missing or still being recalculated
+    const isTotalReady = !!bill && !preview.isFetching && !preview.error;
 
     // Only mandatory for PICKUP and DELIVERY
     const isDetailsRequired = orderType !== 'DINE_IN' && !isWalkIn;
@@ -105,7 +80,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
 
     useEffect(() => {
         const received = parseFloat(cashReceived) || 0;
-        setChange(Math.max(0, received - effectiveTotal));
+        setChange(effectiveTotal > 0 ? Math.max(0, received - effectiveTotal) : 0);
     }, [cashReceived, effectiveTotal]);
 
     const handleApplyCoupon = async () => {
@@ -115,7 +90,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
             const result = await validateCouponMutation.mutateAsync({
                 code: couponInput,
                 store_id: selectedStoreId || '',
-                subtotal: subtotal,
+                subtotal: bill?.subtotal ?? 0,
                 customer_phone: customerPhone || undefined
             });
 
@@ -133,7 +108,36 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
 
     if (!isOpen) return null;
 
+    const finish = () => {
+        setPlacedOrder(null);
+        setCashReceived("");
+        setShowErrors(false);
+        setTouched({ name: false, phone: false, address: false, distance: false });
+        onClose();
+    };
+
+    if (placedOrder) {
+        return (
+            <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-400/30 dark:bg-slate-900/30 backdrop-blur-sm p-4">
+                <div className="bg-white dark:bg-mauve-900 rounded-3xl shadow-2xl w-full max-w-md p-6 space-y-4 text-center border border-zinc-100 dark:border-mauve-800">
+                    <i className="ri-checkbox-circle-fill text-5xl text-emerald-500"></i>
+                    <h2 className="text-xl font-black text-neutral-900 dark:text-white">Order {placedOrder.order_number} placed</h2>
+                    <p className="text-3xl font-black text-indigo-600 dark:text-indigo-400">₹{placedOrder.total_amount.toFixed(2)}</p>
+                    {placedOrder.payment_method === 'CASH' && (
+                        <p className="text-lg font-semibold text-neutral-900 dark:text-white">Change ₹{(placedOrder.change_amount ?? 0).toFixed(2)}</p>
+                    )}
+                    <p className="text-sm text-gray-500">Payment {placedOrder.payment_status.toLowerCase()}</p>
+                    <div className="flex justify-center">
+                        <BillActions order={placedOrder} onChange={setPlacedOrder} />
+                    </div>
+                    <Button className="w-full" variant="outline" onClick={finish}>New Order</Button>
+                </div>
+            </div>
+        );
+    }
+
     const handlePlaceOrder = async () => {
+        if (!isTotalReady) return;
         setShowErrors(true);
         setTouched({ name: true, phone: true, address: true, distance: true });
 
@@ -149,65 +153,31 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
 
         try {
             const receivedVal = parseFloat(cashReceived) || 0;
-            const changeVal = paymentMode === 'CASH' ? Math.max(0, receivedVal - effectiveTotal) : 0;
-            const distNum = orderType === 'DELIVERY' ? parseFloat(distanceKm) || 0 : undefined;
-
             const orderData = {
-                store_id: selectedStoreId || '',
-                order_type: orderType,
-                payment_method: paymentMode,
-                guest_name: customerName,
-                guest_phone: customerPhone,
-                guest_address: customerAddress,
-                distance_km: distNum,
-                delivery_distance_km: distNum,
-                coupon_code: appliedCouponCode || undefined,
-                subtotal: subtotal,
-                sub_total: subtotal,
-                tax_amount: calculatedFees ? calculatedFees.tax_amount : tax,
-                total_amount: effectiveTotal,
+                ...toOrderPayload(cart),
                 cash_received: paymentMode === 'CASH' ? receivedVal : undefined,
-                change_amount: paymentMode === 'CASH' ? changeVal : undefined,
-                change: paymentMode === 'CASH' ? changeVal : undefined,
-                items: items.map(item => ({
-                    menu_item_id: item.id,
-                    variant_id: item.variantId,
-                    quantity: item.quantity,
-                    addons: item.selectedAddons.map(a => ({ addon_id: a.id }))
-                })),
-                deals: deals.map(deal => ({
-                    deal_id: deal.id,
-                    items: deal.items.map(item => ({
-                        menu_item_id: item.id,
-                        variant_id: item.variantId,
-                        quantity: item.quantity,
-                        addons: item.selectedAddons.map(a => ({ addon_id: a.id })),
-                        deal_selection_group_id: item.groupId || item.deal_selection_group_id,
-                        deal_selection_option_id: item.optionId || item.deal_selection_option_id,
-                    }))
-                }))
             };
 
-            await createOrderMutation.mutateAsync(orderData);
+            const placed = await createOrderMutation.mutateAsync(orderData);
+            setPlacedOrder(placed as unknown as Order);
 
+            // The order exists now, so a problem tidying up the draft must not read as a failed order
             if (activeOrderId) {
-                await updateOrderStatusMutation.mutateAsync({
-                    orderId: String(activeOrderId),
-                    status: 'CANCELLED'
-                });
+                try {
+                    await updateOrderStatusMutation.mutateAsync({ orderId: String(activeOrderId), status: 'CANCELLED' });
+                } catch (error) {
+                    toast.error(getApiErrorMessage(error, "Order placed, but the old draft could not be removed"));
+                }
             }
-
-            toast.success("Order placed successfully!");
             dispatch(clearCart());
-            onClose();
         } catch (error) {
-            toast.error("Failed to place order. Please try again.");
+            toast.error(getApiErrorMessage(error, "Failed to place order. Please try again."));
             console.error("Order placement error:", error);
         }
     };
 
     const isInsufficientCash = paymentMode === 'CASH' && (parseFloat(cashReceived) || 0) < effectiveTotal;
-    const isPayDisabled = (showErrors && !isFormValid) || (paymentMode === 'CASH' && isInsufficientCash);
+    const isPayDisabled = !isTotalReady || (showErrors && !isFormValid) || (paymentMode === 'CASH' && isInsufficientCash);
 
     return (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-400/30 dark:bg-slate-900/30 backdrop-blur-sm p-4">
@@ -319,8 +289,14 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                                                 min={0}
                                                 step="0.1"
                                                 value={distanceKm}
-                                                onBlur={() => setTouched(prev => ({ ...prev, distance: true }))}
-                                                onChange={(e) => setDistanceKm(e.target.value)}
+                                                onBlur={() => {
+                                                    setTouched(prev => ({ ...prev, distance: true }));
+                                                    if (parseFloat(distanceKm) >= 0) setDistanceKm(null);
+                                                }}
+                                                onChange={(e) => {
+                                                    setDistanceKm(e.target.value);
+                                                    dispatch(setDeliveryDistance(Math.max(0, parseFloat(e.target.value) || 0)));
+                                                }}
                                                 placeholder="e.g. 5.0"
                                                 className={`w-full px-4 py-3 bg-neutral-50 dark:bg-mauve-900 border ${(showErrors || touched.distance) && errors.distance ? 'border-red-500' : 'border-zinc-100 dark:border-mauve-800'} rounded-xl focus:border-indigo-500 focus:bg-white dark:focus:bg-neutral-800 transition-all outline-none text-sm font-medium`}
                                             />
@@ -359,61 +335,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                         <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-widest mb-6">Payment Summary</h3>
 
                         <div className="flex-1 space-y-6">
-                            {/* Summary Rows */}
-                            <div className="space-y-2.5">
-                                <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-                                    <span>Items Subtotal</span>
-                                    <span className="font-semibold">₹{subtotal.toFixed(2)}</span>
-                                </div>
-                                {discountAmount > 0 && (
-                                    <div className="flex justify-between text-sm text-green-600 font-semibold italic">
-                                        <span>Discount ({appliedCouponCode || 'Coupon'})</span>
-                                        <span>- ₹{discountAmount.toFixed(2)}</span>
-                                    </div>
-                                )}
-                                {discountAmount > 0 && (
-                                    <div className="flex justify-between text-xs text-zinc-400 font-medium">
-                                        <span>Net Food Value</span>
-                                        <span>₹{Math.max(0, subtotal - discountAmount).toFixed(2)}</span>
-                                    </div>
-                                )}
-                                {calculatedFees && (orderType === 'DELIVERY' || orderType === 'PICKUP') && (
-                                    <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400 items-center">
-                                        <div className="flex items-center gap-1.5">
-                                            <span>Packaging Charge</span>
-                                            <span className="text-[10px] bg-neutral-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded font-semibold text-zinc-600 dark:text-zinc-300">
-                                                {calculatedFees.packaging_charge_source}
-                                            </span>
-                                        </div>
-                                        <span className="font-semibold">₹{calculatedFees.packaging_charge.toFixed(2)}</span>
-                                    </div>
-                                )}
-                                {calculatedFees && orderType === 'DELIVERY' && (
-                                    <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400 items-center">
-                                        <div className="flex items-center gap-1.5">
-                                            <span>Delivery Charge</span>
-                                            <span className="text-[10px] bg-neutral-200 dark:bg-neutral-700 px-1.5 py-0.5 rounded font-semibold text-zinc-600 dark:text-zinc-300">
-                                                {calculatedFees.delivery_charge_source}
-                                            </span>
-                                        </div>
-                                        <span className="font-semibold">₹{calculatedFees.delivery_charge.toFixed(2)}</span>
-                                    </div>
-                                )}
-                                <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-                                    <span>Tax</span>
-                                    <span className="font-semibold">₹{(calculatedFees ? calculatedFees.tax_amount : tax).toFixed(2)}</span>
-                                </div>
-                                {calculatedFees && calculatedFees.service_charge > 0 && (
-                                    <div className="flex justify-between text-sm text-gray-600 dark:text-gray-400">
-                                        <span>Service Charge</span>
-                                        <span className="font-semibold">₹{calculatedFees.service_charge.toFixed(2)}</span>
-                                    </div>
-                                )}
-                                <div className="pt-4 border-t border-zinc-100 dark:border-mauve-800 flex justify-between items-center">
-                                    <span className="text-lg font-black dark:text-white uppercase">Grand Total</span>
-                                    <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400 tracking-tight">₹{effectiveTotal.toFixed(2)}</span>
-                                </div>
-                            </div>
+                            <BillLines preview={preview} />
 
                             {/* Coupon Section */}
                             <div className="space-y-2">
