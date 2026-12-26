@@ -48,7 +48,7 @@
 
 html,
 body {
-  font-family: "Figtree", serif;
+  font-family: "Figtree", ui-sans-serif, system-ui, sans-serif;
   font-optical-sizing: auto;
   font-weight: 400;
   font-style: normal;
@@ -73,4 +73,48 @@ h4,
 h5,
 h6 {
   font-family: "Space Grotesk", sans-serif;
+}
+
+/* ---- UX baseline (a11y + interaction) ---- */
+
+/* Tailwind 4 resets button cursor to default; restore pointer for interactive elements. */
+@layer base {
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="combobox"]:not([aria-disabled="true"]),
+  [role="option"],
+  a[href],
+  summary,
+  label[for],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Visible keyboard focus everywhere, without showing rings on mouse click. */
+  :focus-visible {
+    outline: 2px solid var(--color-mauve-500);
+    outline-offset: 2px;
+  }
+
+  /* Elements that draw their own ring don't need the outline too. */
+  [class*="focus-visible:ring"]:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: none;
+  }
+}
+
+/* Respect users who ask the OS for less motion (CSS animations/transitions). */
+@media (prefers-reduced-motion: reduce) {
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -11,6 +11,7 @@ import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
 import InternetConnectionChecker from './components/common/InternetConnectionChecker.tsx';
 import { AssetProvider } from './context/AssetContext';
+import { MotionConfig } from 'motion/react';
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -27,7 +28,10 @@ createRoot(document.getElementById('root')!).render(
             <QueryClientProvider client={queryClient} >
                 <InternetConnectionChecker>
                     <AssetProvider>
-                        <App />
+                        {/* Honour prefers-reduced-motion for every motion/react animation */}
+                        <MotionConfig reducedMotion="user">
+                            <App />
+                        </MotionConfig>
                     </AssetProvider>
                 </InternetConnectionChecker>
                 <ReactQueryDevtools initialIsOpen={false} buttonPosition='bottom-left' />
