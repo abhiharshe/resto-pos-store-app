@@ -21,6 +21,8 @@ export interface Store {
     banner_url?: string;
     opening_time?: string;
     closing_time?: string;
+    /** IANA time zone; defines the store's business day (e.g. "today" stats) */
+    timezone?: string;
     has_pos: boolean;
     has_kds: boolean;
     is_active: boolean;
@@ -50,6 +52,8 @@ export interface StoreFormValues {
     banner_file?: File | null;
     opening_time?: string;
     closing_time?: string;
+    /** Empty means the server default */
+    timezone?: string;
     has_pos?: boolean;
     has_kds?: boolean;
     is_active?: boolean;

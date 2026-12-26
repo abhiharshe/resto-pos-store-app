@@ -17,6 +17,22 @@ interface StoreFormProps {
     isLoading?: boolean;
 }
 
+// Intl.supportedValuesOf is ES2022; feature-detect it since the TS lib target is ES2020
+const supportedTimeZones = (): string[] => {
+    const intl = Intl as unknown as { supportedValuesOf?: (key: 'timeZone') => string[] };
+    return intl.supportedValuesOf?.('timeZone') ?? ['Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'America/New_York', 'UTC'];
+};
+
+const timeZoneOptions = (current?: string) => {
+    const zones = supportedTimeZones();
+    // Keep a saved zone selectable even if this browser lists it under another name
+    if (current && !zones.includes(current)) zones.unshift(current);
+    return [
+        { value: '', label: 'Server default' },
+        ...zones.map((zone) => ({ value: zone, label: zone.replace(/_/g, ' ') })),
+    ];
+};
+
 const GST_SCHEMES = [
     { value: 'REGULAR', label: 'Regular (5% GST)' },
     { value: 'COMPOSITION', label: 'Composition scheme' },
@@ -53,6 +69,7 @@ export const StoreForm: React.FC<StoreFormProps> = ({ title, initialData, onSubm
         prices_include_tax: initialData?.prices_include_tax ?? false,
         opening_time: initialData?.opening_time || '',
         closing_time: initialData?.closing_time || '',
+        timezone: initialData?.timezone || '',
         logo_url: initialData?.logo_url || '',
         banner_url: initialData?.banner_url || '',
         logo_file: null,
@@ -161,6 +178,18 @@ export const StoreForm: React.FC<StoreFormProps> = ({ title, initialData, onSubm
                                                 value={values.closing_time}
                                                 onChange={(e) => setFieldValue('closing_time', e.target.value)}
                                             />
+                                            <div className="md:col-span-2">
+                                                <Select
+                                                    label="Time Zone"
+                                                    placeholder="Server default"
+                                                    options={timeZoneOptions(initialData?.timezone)}
+                                                    value={values.timezone}
+                                                    onChange={(val) => setFieldValue('timezone', val)}
+                                                />
+                                                <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                                                    Sets when the store's day starts and ends for "today" figures and reports.
+                                                </p>
+                                            </div>
                                         </div>
                                     </div>
 
