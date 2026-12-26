@@ -33,8 +33,15 @@ const SessionLayout = () => {
                 setIsProfileOpen(false);
             }
         };
+        const handleEscape = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setIsProfileOpen(false);
+        };
         document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
     }, []);
 
     const handleLogout = () => {
@@ -128,6 +135,13 @@ const SessionLayout = () => {
 
     return (
         <div className={`flex relative w-full h-screen bg-gray-200 dark:bg-mauve-900 transition-colors duration-200 overflow-hidden`}>
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-200 focus:px-4 focus:py-2 focus:rounded-md focus:bg-white focus:text-neutral-900 focus:shadow-lg dark:focus:bg-neutral-800 dark:focus:text-white"
+            >
+                Skip to content
+            </a>
+
             {/* Maintenance Mode Overlay for restricted roles */}
             <MaintenanceOverlay />
 
@@ -139,6 +153,7 @@ const SessionLayout = () => {
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={() => dispatch(toggleSidebar())}
+                        aria-hidden="true"
                         className="fixed inset-0 bg-black/60 z-20 md:hidden backdrop-blur-sm"
                     />
                 )}
@@ -146,8 +161,9 @@ const SessionLayout = () => {
 
             {/* Sidebar */}
             <aside
+                aria-label="Main navigation"
                 className={`fixed md:relative inset-y-0 left-0 z-30 flex flex-col h-full bg-white dark:bg-mauve-900
-                    transform transition-all duration-300 ease-in-out
+                    transform transition-[transform,width] duration-300 ease-in-out
                     ${isSidebarOpen ? 'translate-x-0 w-64' : '-translate-x-full w-64 md:translate-x-0 md:w-20'}
                 `}
             >
@@ -357,13 +373,15 @@ const SessionLayout = () => {
                     <div className="flex items-center">
                         <button
                             title="Toggle Sidebar"
+                            aria-label={isSidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+                            aria-expanded={isSidebarOpen}
                             onClick={() => dispatch(toggleSidebar())}
-                            className="p-2 rounded-md text-zinc-500 dark:text-zinc-200 hover:bg-neutral-100 dark:hover:bg-neutral-700 focus:outline-none"
+                            className="w-11 h-11 inline-flex items-center justify-center rounded-md text-zinc-600 dark:text-zinc-200 hover:bg-neutral-100 dark:hover:bg-neutral-700 transition-colors"
                         >
-                            <i className={isSidebarOpen ? "ri-menu-fold-line text-xl" : "ri-menu-unfold-line text-xl"} />
+                            <i aria-hidden="true" className={isSidebarOpen ? "ri-menu-fold-line text-xl" : "ri-menu-unfold-line text-xl"} />
                         </button>
 
-                        <div className="ml-4 flex items-center gap-2 text-xs cursor-default">
+                        <div className="ml-2 flex items-center gap-2 text-xs tabular-nums cursor-default">
                             <span className='rounded-2xl px-3 p-1 border border-amber-600 hidden md:block bg-amber-50 dark:bg-amber-900/20 dark:text-amber-400'>{currentDate}</span>
                             <span className='rounded-2xl px-3 p-1 border border-blue-600 bg-blue-50 dark:bg-blue-900/20 dark:text-blue-400'>{currentTime}</span>
                         </div>
@@ -372,25 +390,30 @@ const SessionLayout = () => {
                     <div className="flex items-center space-x-2">
                         <button
                             title={isFullScreen ? "Exit Fullscreen" : "Enter Fullscreen"}
+                            aria-label={isFullScreen ? "Exit fullscreen" : "Enter fullscreen"}
                             onClick={toggleFullscreen}
-                            className="w-10 h-10 rounded-full text-zinc-500 dark:text-zinc-200 border border-mauve-200 dark:border-zinc-700 hover:bg-neutral-100 dark:hover:bg-neutral-700"
+                            className="w-11 h-11 inline-flex items-center justify-center rounded-full transition-colors text-zinc-600 dark:text-zinc-200 border border-mauve-200 dark:border-zinc-700 hover:bg-neutral-100 dark:hover:bg-neutral-700"
                         >
                             {
                                 isFullScreen ?
-                                    <i className="ri-fullscreen-exit-line text-xl" /> : <i className="ri-fullscreen-line text-xl" />
+                                    <i aria-hidden="true" className="ri-fullscreen-exit-line text-xl" /> : <i aria-hidden="true" className="ri-fullscreen-line text-xl" />
                             }
                         </button>
                         <button
                             title="Toggle Theme"
+                            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
                             onClick={() => dispatch(toggleTheme())}
-                            className="w-10 h-10 rounded-full text-zinc-500 dark:text-zinc-200 border border-mauve-200 dark:border-zinc-700 hover:bg-neutral-100 dark:hover:bg-neutral-500"
+                            className="w-11 h-11 inline-flex items-center justify-center rounded-full transition-colors text-zinc-600 dark:text-zinc-200 border border-mauve-200 dark:border-zinc-700 hover:bg-neutral-100 dark:hover:bg-neutral-700"
                         >
-                            {theme === 'light' ? <i className="ri-moon-line text-xl" /> : <i className="ri-sun-line text-xl" />}
+                            {theme === 'light' ? <i aria-hidden="true" className="ri-moon-line text-xl" /> : <i aria-hidden="true" className="ri-sun-line text-xl" />}
                         </button>
                         <div className="relative" ref={profileRef}>
                             <button
                                 onClick={() => setIsProfileOpen(!isProfileOpen)}
-                                className={`flex items-center gap-2 p-1.5 pr-3 border border-mauve-200 dark:border-zinc-700 rounded-full transition-all duration-200 focus:outline-none ${isProfileOpen ? 'bg-neutral-100 dark:bg-neutral-700' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800'}`}
+                                aria-haspopup="menu"
+                                aria-expanded={isProfileOpen}
+                                aria-label="Account menu"
+                                className={`flex items-center gap-2 p-1.5 pr-3 border border-mauve-200 dark:border-zinc-700 rounded-full transition-colors duration-200 ${isProfileOpen ? 'bg-neutral-100 dark:bg-neutral-700' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800'}`}
                             >
                                 <div className="w-8 h-8 rounded-full overflow-hidden bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-semibold uppercase border border-indigo-200 dark:border-indigo-800">
                                     {user?.avatar?.url ? (
@@ -407,7 +430,7 @@ const SessionLayout = () => {
                                         {user?.role || 'Staff'}
                                     </span>
                                 </div>
-                                <i className={`ri-arrow-down-s-line text-zinc-400 transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`} />
+                                <i aria-hidden="true" className={`ri-arrow-down-s-line text-zinc-500 transition-transform duration-200 ${isProfileOpen ? 'rotate-180' : ''}`} />
                             </button>
 
                             <AnimatePresence>
@@ -417,10 +440,12 @@ const SessionLayout = () => {
                                         animate={{ opacity: 1, scale: 1, y: 0 }}
                                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
                                         transition={{ duration: 0.2, ease: "easeOut" }}
+                                        role="menu"
+                                        aria-label="Account"
                                         className="absolute right-0 mt-2 w-56 bg-white dark:bg-neutral-800 rounded-xl shadow-xl py-2 z-50 border border-mauve-200 dark:border-zinc-700 origin-top-right overflow-hidden"
                                     >
                                         <div className="px-4 py-3 border-b border-zinc-100 dark:border-zinc-700 mb-1">
-                                            <p className="text-xs font-semibold text-zinc-400 uppercase tracking-wider mb-1">Signed in as</p>
+                                            <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider mb-1">Signed in as</p>
                                             <p className="text-sm font-semibold text-neutral-900 dark:text-white truncate">{user?.email}</p>
                                         </div>
 
@@ -431,10 +456,11 @@ const SessionLayout = () => {
                                         <div className="my-1 border-t border-zinc-100 dark:border-zinc-700" />
 
                                         <button
+                                            role="menuitem"
                                             onClick={handleLogout}
                                             className="flex items-center w-full px-4 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
                                         >
-                                            <i className="ri-logout-box-line mr-3 text-lg" />
+                                            <i aria-hidden="true" className="ri-logout-box-line mr-3 text-lg" />
                                             Sign out
                                         </button>
                                     </motion.div>
@@ -445,14 +471,14 @@ const SessionLayout = () => {
                 </header>
 
                 {/* Page Content */}
-                <main className="flex-1 overflow-auto px-4">
+                <main id="main-content" tabIndex={-1} className="flex-1 overflow-auto px-4 focus:outline-none">
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.div
                             key={location.pathname}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 1 }}
-                            transition={{ duration: 1, ease: "easeInOut" }}
+                            transition={{ duration: 0.2, ease: "easeOut" }}
                             className="flex-1">
                             <Outlet />
                         </motion.div>
@@ -479,19 +505,20 @@ const NavItem = ({ to, icon, label, isOpen, isSubItem, badge, onClick }: NavItem
             <NavLink
                 to={to}
                 onClick={onClick}
+                aria-label={isOpen ? undefined : (badge ? `${label} (${badge})` : label)}
                 className={({ isActive }) =>
-                    `flex-1 flex items-center justify-between text-sm font-medium rounded-lg transition-all duration-200 group py-1 ${isSubItem ? 'pl-4 pr-4' : 'pl-2 pr-2'
+                    `flex-1 flex items-center justify-between min-h-10 text-sm font-medium rounded-lg transition-colors duration-200 group py-1.5 ${isSubItem ? 'pl-4 pr-4' : 'pl-2 pr-2'
                     } ${isActive
                         ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/20 dark:text-indigo-400'
-                        : 'text-zinc-500 hover:bg-neutral-50 hover:text-neutral-900 dark:text-zinc-400 dark:hover:bg-neutral-800 dark:hover:text-zinc-100'
+                        : 'text-zinc-600 hover:bg-neutral-50 hover:text-neutral-900 dark:text-zinc-400 dark:hover:bg-neutral-800 dark:hover:text-zinc-100'
                     }`
                 }
             >
                 <div className="flex items-center">
                     <div className="relative">
-                        <i className={`${icon} ${isSubItem ? 'text-base' : 'text-lg'} ${isOpen ? 'mr-3' : 'mx-auto'}`} />
+                        <i aria-hidden="true" className={`${icon} ${isSubItem ? 'text-base' : 'text-lg'} ${isOpen ? 'mr-3' : 'mx-auto'}`} />
                         {!isOpen && badge !== undefined && (
-                            <span className="absolute -top-1.5 -right-2 bg-amber-500 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm">
+                            <span aria-hidden="true" className="absolute -top-1.5 -right-2 bg-amber-600 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center shadow-sm">
                                 {Number(badge) > 99 ? '99+' : badge}
                             </span>
                         )}
@@ -516,7 +543,7 @@ interface NavSectionProps {
 const NavSection = ({ label, children }: NavSectionProps) => (
     <div className="mt-4 first:mt-0">
         <div className="flex items-center gap-2 px-3 mb-1">
-            <span className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-widest">{label}</span>
+            <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">{label}</span>
             <div className="flex-1 h-px bg-neutral-200 dark:bg-neutral-700/50" />
         </div>
         <div className="space-y-0.5 flex flex-col">
@@ -556,10 +583,21 @@ export const NavItemGroup = ({ icon, label, isOpen, children }: NavItemGroupProp
                 className="relative flex flex-col items-center py-1 group/item"
                 onMouseEnter={() => setIsHovered(true)}
                 onMouseLeave={() => setIsHovered(false)}
+                onKeyDown={(e) => { if (e.key === 'Escape') setIsHovered(false); }}
+                onBlur={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) setIsHovered(false);
+                }}
             >
-                <div className={`w-10 h-10 flex items-center justify-center rounded-lg transition-colors duration-200 ${isAnyChildActive ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400' : 'text-zinc-400 group-hover/item:text-indigo-600 dark:group-hover/item:text-indigo-400 group-hover/item:bg-neutral-100 dark:group-hover/item:bg-neutral-800'} cursor-pointer`}>
-                    <i className={`${icon} text-lg`} />
-                </div>
+                <button
+                    type="button"
+                    aria-label={label}
+                    aria-haspopup="true"
+                    aria-expanded={isHovered}
+                    onClick={() => setIsHovered((v) => !v)}
+                    className={`w-10 h-10 flex items-center justify-center rounded-lg transition-colors duration-200 ${isAnyChildActive ? 'bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400' : 'text-zinc-500 group-hover/item:text-indigo-600 dark:group-hover/item:text-indigo-400 group-hover/item:bg-neutral-100 dark:group-hover/item:bg-neutral-800'}`}
+                >
+                    <i aria-hidden="true" className={`${icon} text-lg`} />
+                </button>
 
                 {/* Pop-out menu */}
                 <AnimatePresence>
@@ -572,7 +610,7 @@ export const NavItemGroup = ({ icon, label, isOpen, children }: NavItemGroupProp
                             className="absolute left-full top-0 ml-3 w-52 bg-white dark:bg-neutral-800 rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.3)] border border-zinc-100 dark:border-zinc-700 p-2 z-[100]"
                         >
                             <div className="px-3 py-1 border-b border-zinc-50 dark:border-zinc-700/50 mb-1">
-                                <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-widest">{label}</span>
+                                <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">{label}</span>
                             </div>
                             <div className="space-y-1">
                                 {React.Children.map(children, (child) => {
@@ -599,18 +637,20 @@ export const NavItemGroup = ({ icon, label, isOpen, children }: NavItemGroupProp
         <div className="">
             <button
                 onClick={() => setIsExpanded(!isExpanded)}
-                className={`w-full flex items-center justify-between px-2 py-1 text-sm transition-colors duration-200 rounded-lg group text-zinc-600 hover:text-zinc-600 dark:hover:text-zinc-200 hover:bg-neutral-50 dark:hover:bg-neutral-800`}
+                aria-expanded={isExpanded}
+                className={`w-full flex items-center justify-between min-h-10 px-2 py-1.5 text-sm transition-colors duration-200 rounded-lg group text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-neutral-50 dark:hover:bg-neutral-800`}
             >
                 <div className="flex items-center">
-                    <i className={`${icon} text-lg mr-3 ${isExpanded ? 'text-indigo-500' : 'text-zinc-400 group-hover:text-zinc-500'}`} />
+                    <i aria-hidden="true" className={`${icon} text-lg mr-3 ${isExpanded ? 'text-indigo-500' : 'text-zinc-500 group-hover:text-zinc-600'}`} />
                     <span className="whitespace-nowrap">{label}</span>
                 </div>
-                <i className={`ri-arrow-down-s-line transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''} ${isExpanded ? 'text-indigo-500' : 'text-zinc-400'}`} />
+                <i aria-hidden="true" className={`ri-arrow-down-s-line transition-transform duration-300 ${isExpanded ? 'rotate-180' : ''} ${isExpanded ? 'text-indigo-500' : 'text-zinc-500'}`} />
             </button>
             <motion.div
                 initial={false}
                 animate={{ height: isExpanded ? 'auto' : 0, opacity: isExpanded ? 1 : 0 }}
-                transition={{ duration: 0.3, ease: 'easeInOut' }}
+                transition={{ duration: 0.25, ease: 'easeInOut' }}
+                inert={!isExpanded}
                 className="overflow-hidden bg-neutral-100/50 dark:bg-mauve-900/20 rounded-lg my-1 space-y-1"
             >
                 {children}
@@ -621,10 +661,11 @@ export const NavItemGroup = ({ icon, label, isOpen, children }: NavItemGroupProp
 
 const DropdownItem = ({ icon, label, onClick }: { icon: string; label: string; onClick: () => void }) => (
     <button
+        role="menuitem"
         onClick={onClick}
-        className="flex items-center w-full px-2 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-neutral-50 dark:hover:bg-neutral-700/50 transition-colors group"
+        className="flex items-center w-full px-4 py-2.5 text-sm font-medium text-zinc-700 dark:text-zinc-200 hover:bg-neutral-50 dark:hover:bg-neutral-700/50 transition-colors group"
     >
-        <i className={`${icon} mr-3 text-lg text-zinc-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors`} />
+        <i aria-hidden="true" className={`${icon} mr-3 text-lg text-zinc-500 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors`} />
         {label}
     </button>
 );

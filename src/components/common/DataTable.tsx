@@ -37,7 +37,7 @@ export function DataTable<T extends object>({ data, columns, isLoading }: DataTa
 
     if (isLoading) {
         return (
-            <div className="w-full overflow-hidden rounded-lg animate-pulse">
+            <div className="w-full overflow-hidden rounded-lg animate-pulse" role="status" aria-label="Loading data">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                         <thead className="bg-neutral-50 dark:bg-neutral-800/50">
@@ -81,7 +81,7 @@ export function DataTable<T extends object>({ data, columns, isLoading }: DataTa
                         {table.getHeaderGroups().map((headerGroup) => (
                             <tr key={headerGroup.id}>
                                 {headerGroup.headers.map((header) => (
-                                    <th key={header.id} className="px-4 py-3 border-b border-zinc-100 dark:border-mauve-800">
+                                    <th key={header.id} scope="col" className="px-4 py-3 border-b border-zinc-100 dark:border-mauve-800">
                                         {flexRender(header.column.columnDef.header, header.getContext())}
                                     </th>
                                 ))}
@@ -100,7 +100,7 @@ export function DataTable<T extends object>({ data, columns, isLoading }: DataTa
                         ))}
                         {data.length === 0 && (
                             <tr>
-                                <td colSpan={columns.length} className="px-4 py-8 text-center text-zinc-500">
+                                <td colSpan={columns.length} className="px-4 py-8 text-center text-zinc-600 dark:text-zinc-400">
                                     No data found
                                 </td>
                             </tr>
@@ -117,7 +117,8 @@ export function DataTable<T extends object>({ data, columns, isLoading }: DataTa
                         size='sm'
                         onClick={() => table.previousPage()}
                         disabled={!table.getCanPreviousPage()}
-                        className="p-1 px-3 border rounded text-xs disabled:opacity-50"
+                        icon="ri-arrow-left-s-line"
+                        className="min-h-9 px-3"
                     >
                         Previous
                     </Button>
@@ -126,12 +127,13 @@ export function DataTable<T extends object>({ data, columns, isLoading }: DataTa
                         size='sm'
                         onClick={() => table.nextPage()}
                         disabled={!table.getCanNextPage()}
-                        className="p-1 px-3 border rounded text-xs disabled:opacity-50"
+                        className="min-h-9 px-3"
                     >
                         Next
+                        <i className="ri-arrow-right-s-line ml-1" aria-hidden="true" />
                     </Button>
                 </div>
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-zinc-600 dark:text-zinc-400 tabular-nums" aria-live="polite">
                     Page {table.getState().pagination.pageIndex + 1} of {table.getPageCount()}
                 </span>
             </div>
