@@ -6,6 +6,7 @@ import { StatusBadge } from '../../../components/common/StatusBadge';
 import { useGetSettingsQuery } from '../../settings/api/settingsApi';
 import moment from 'moment';
 import BillActions from '../components/BillActions';
+import OrderStatusActions from '../components/OrderStatusActions';
 import { formatCurrencySymbol } from '../../../utils/currency';
 
 const OrderShow = () => {
@@ -193,6 +194,7 @@ const OrderShow = () => {
                                 <span className="text-sm font-medium text-zinc-600 dark:text-zinc-400">Current</span>
                                 <StatusBadge status={order.status} />
                             </div>
+                            <OrderStatusActions order={order} />
                         </div>
 
                         <div className="space-y-4">

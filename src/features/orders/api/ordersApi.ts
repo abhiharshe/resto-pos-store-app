@@ -63,6 +63,11 @@ export interface Order {
     invoice_date?: string | null;
     billing_details?: BillingDetails | null;
     status: string;
+    /** Statuses the server will accept next (forward only; CANCELLED while open) */
+    allowed_statuses?: string[];
+    cancel_reason?: string | null;
+    cancelled_by_id?: string | null;
+    cancelled_at?: string | null;
     order_type: string;
     payment_method: string;
     payment_status: string;
@@ -122,8 +127,9 @@ export const useOrder = (id: string) => {
 export const useUpdateOrderStatus = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, status }: { id: string; status: string }) => {
-            const { data } = await api.patch<Order>(`/orders/${id}`, { status });
+        // cancelReason is required by the server when cancelling anything but a draft
+        mutationFn: async ({ id, status, cancelReason }: { id: string; status: string; cancelReason?: string }) => {
+            const { data } = await api.patch<Order>(`/orders/${id}`, { status, cancel_reason: cancelReason });
             return data;
         },
         onSuccess: () => {
