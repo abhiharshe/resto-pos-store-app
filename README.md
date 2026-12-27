@@ -1,50 +1,77 @@
-# React + TypeScript + Vite
+# Resto-POS Store App
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Web app for running a restaurant on the Resto-POS platform. It needs the
+[backend API](../resto-pos-backend).
 
-Currently, two official plugins are available:
+## What's in it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+| Area | Path | Used for |
+|---|---|---|
+| Admin | `/dashboard` and other pages | Stores, menu, orders, users, coupons, promotions, deals, tables, reservations, recipes, customers, approvals, permissions, settings |
+| POS | `/pos` | Taking orders, checkout and bill printing |
+| Kitchen display | `/kds` | Live order queue for the kitchen |
 
-## Expanding the ESLint configuration
+What each user sees depends on their role and permissions.
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+## Tech stack
 
-- Configure the top-level `parserOptions` property like this:
+React 19, TypeScript, Vite, Tailwind CSS 4, Redux Toolkit, TanStack Query, React Router,
+Formik and Yup.
 
-```js
-export default tseslint.config({
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+## Setup
+
+You need Node 24 (see `.nvmrc`) and a running backend.
+
+```sh
+npm install
+npm run dev
 ```
 
-- Replace `tseslint.configs.recommended` to `tseslint.configs.recommendedTypeChecked` or `tseslint.configs.strictTypeChecked`
-- Optionally add `...tseslint.configs.stylisticTypeChecked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and update the config:
+The app opens at `http://localhost:5173`.
 
-```js
-// eslint.config.js
-import react from 'eslint-plugin-react'
+## Configuration
 
-export default tseslint.config({
-  // Set the react version
-  settings: { react: { version: '18.3' } },
-  plugins: {
-    // Add the react plugin
-    react,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended rules
-    ...react.configs.recommended.rules,
-    ...react.configs['jsx-runtime'].rules,
-  },
-})
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_APP_API_URL` | `http://127.0.0.1:8000/api/v1` | Backend API address |
+
+Set it in a `.env` file in this folder. It is built into the app, so rebuild after changing it.
+The key in `.env.example` is outdated and is not read.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Development server |
+| `npm run build` | Type check and production build into `dist/` |
+| `npm run lint` | ESLint |
+| `npm run preview` | Serve the production build locally |
+
+There are no automated tests. Run `build` and `lint`, then try your change in the browser.
+
+## Project layout
+
 ```
+src/
+├── app/             # Redux store and typed hooks
+├── components/      # Shared UI and layouts
+├── features/<name>/ # api/, pages/, components/, slices/
+├── utils/api.ts     # HTTP client and token refresh
+└── App.tsx          # All routes and permission guards
+```
+
+## Conventions
+
+- Fetch server data with TanStack Query hooks that use the client in `utils/api.ts`.
+  Redux is only for client state: auth, cart, UI and settings.
+- Add routes in `App.tsx` with the same permission key the backend checks.
+  Frontend checks only hide things; the backend enforces access.
+- Reuse the components in `components/common/`.
+- Show images with `getMediaURL()` and errors with `getApiErrorMessage()`.
+
+## Deployment
+
+- **Docker:** `Dockerfile` builds the app and serves it with nginx, which forwards `/api` and
+  `/uploads` to a container named `backend` (see `nginx.conf`). The Compose setup is in the
+  workspace's `deploy/` folder.
+- **Vercel:** `vercel.json` is included. Set `VITE_APP_API_URL` to the backend's public address.
