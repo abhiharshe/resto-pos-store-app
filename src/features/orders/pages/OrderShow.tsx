@@ -7,6 +7,7 @@ import { useGetSettingsQuery } from '../../settings/api/settingsApi';
 import moment from 'moment';
 import BillActions from '../components/BillActions';
 import OrderStatusActions from '../components/OrderStatusActions';
+import OrderTableInfo from '../components/OrderTableInfo';
 import { formatCurrencySymbol } from '../../../utils/currency';
 
 const OrderShow = () => {
@@ -196,6 +197,8 @@ const OrderShow = () => {
                             </div>
                             <OrderStatusActions order={order} />
                         </div>
+
+                        <OrderTableInfo order={order} />
 
                         <div className="space-y-4">
                             <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">Customer Details</h4>

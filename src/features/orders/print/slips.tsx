@@ -1,5 +1,6 @@
 import React from 'react';
 import moment from 'moment';
+import { orderTablesLabel } from '../api/ordersApi';
 import type { Order, OrderItem } from '../api/ordersApi';
 import type { GeneralSettings } from './types';
 import { getMediaURL } from '../../../utils/api';
@@ -56,6 +57,7 @@ export const BillSlip: React.FC<BillProps> = ({ order, settings, currency, dupli
             <Row left="Date" right={moment(order.invoice_date ?? order.created_at).format('DD-MM-YYYY HH:mm')} />
             <Row left="Order" right={order.order_number} />
             <Row left="Type" right={order.order_type.replace('_', ' ')} />
+            {orderTablesLabel(order) && <Row left="Table" right={orderTablesLabel(order)} />}
             {order.guest_name && <Row left="Customer" right={order.guest_name} />}
             {order.guest_phone && <Row left="Phone" right={order.guest_phone} />}
             {order.order_type === 'DELIVERY' && order.guest_address && <div>{order.guest_address}</div>}
@@ -129,6 +131,7 @@ export const KitchenSlip: React.FC<{ order: Order }> = ({ order }) => {
             {order.status === 'CANCELLED' && <Centre bold>** CANCELLED **</Centre>}
             <Row left={order.order_number} right={moment(order.created_at).format('HH:mm')} bold />
             <div>{order.order_type.replace('_', ' ')}{order.guest_name ? ` - ${order.guest_name}` : ''}</div>
+            {orderTablesLabel(order) && <Row left={`TABLE ${orderTablesLabel(order)}`} right={order.covers ? `${order.covers} pax` : ''} bold />}
             <Rule />
             {standalone(order).map(line)}
             {order.deals?.map(deal => (

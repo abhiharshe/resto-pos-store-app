@@ -83,6 +83,13 @@ export interface CartState {
     tax: number;
     total: number;
     deliveryDistanceKm?: number;
+    // Dine-in seating: main table plus tables joined to it
+    tableId: string | null;
+    combinedTableIds: string[];
+    tableLabel: string;
+    covers: number | null;
+    // Set when the cart holds more food for an order already placed at a table
+    appendToOrder: { id: string; orderNumber: string } | null;
 }
 
 const initialState: CartState = {
@@ -104,6 +111,11 @@ const initialState: CartState = {
     tax: 0,
     total: 0,
     deliveryDistanceKm: 5,
+    tableId: null,
+    combinedTableIds: [],
+    tableLabel: '',
+    covers: null,
+    appendToOrder: null,
 };
 
 const applyPromotions = (state: CartState) => {
@@ -274,8 +286,33 @@ const cartSlice = createSlice({
                 state.customerName = '';
             }
         },
+        setTable: (state, action: PayloadAction<{ tableId: string | null; combinedTableIds?: string[]; tableLabel?: string; covers?: number | null }>) => {
+            state.tableId = action.payload.tableId;
+            state.combinedTableIds = action.payload.tableId ? action.payload.combinedTableIds ?? [] : [];
+            state.tableLabel = action.payload.tableId ? action.payload.tableLabel ?? '' : '';
+            if (action.payload.covers !== undefined) state.covers = action.payload.covers;
+        },
+        // Start an empty cart whose lines are added to an open order at a table
+        startAddingToOrder: (state, action: PayloadAction<{ id: string; orderNumber: string; tableId: string; tableLabel: string }>) => {
+            const { selectedStoreId, selectedStore, activePromotions } = state;
+            return {
+                ...initialState,
+                selectedStoreId,
+                selectedStore,
+                activePromotions,
+                orderType: 'DINE_IN',
+                tableId: action.payload.tableId,
+                tableLabel: action.payload.tableLabel,
+                appendToOrder: { id: action.payload.id, orderNumber: action.payload.orderNumber },
+            };
+        },
         setOrderType: (state, action: PayloadAction<CartState['orderType']>) => {
             state.orderType = action.payload;
+            if (action.payload !== 'DINE_IN') {
+                state.tableId = null;
+                state.combinedTableIds = [];
+                state.tableLabel = '';
+            }
             // Pickup and delivery need someone to call, so they are never walk-in
             if (action.payload !== 'DINE_IN' && state.isWalkIn) {
                 state.isWalkIn = false;
@@ -397,6 +434,8 @@ export const {
     decrementDealQuantity,
     setIsWalkIn,
     toggleWalkIn,
+    setTable,
+    startAddingToOrder,
 } = cartSlice.actions;
 
 export default cartSlice.reducer;

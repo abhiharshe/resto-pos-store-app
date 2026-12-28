@@ -52,6 +52,7 @@ import AssetLibrary from './features/assets/pages/AssetLibrary';
 import PermissionsManagement from './features/permissions/pages/PermissionsManagement';
 import ApprovalList from './features/approvals/pages/ApprovalList';
 import FloorTableManagement from './features/tables/pages/FloorTableManagement';
+import LiveTables from './features/tables/pages/LiveTables';
 import ReservationList from './features/reservations/pages/ReservationList';
 import WeeklyPlanSettings from './features/reservations/pages/WeeklyPlanSettings';
 import ProtectedRoute from './features/auth/components/ProtectedRoute';
@@ -159,6 +160,14 @@ const router = createBrowserRouter([
                 element: (
                     <ProtectedRoute requiredPermission="floors:manage">
                         <FloorTableManagement />
+                    </ProtectedRoute>
+                ),
+            },
+            {
+                path: 'tables/live',
+                element: (
+                    <ProtectedRoute requiredPermission={['pos:access', 'orders:manage', 'floors:manage']}>
+                        <LiveTables />
                     </ProtectedRoute>
                 ),
             },

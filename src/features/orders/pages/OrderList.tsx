@@ -1,5 +1,6 @@
 import { ColumnDef } from '@tanstack/react-table';
-import { useOrders, useDeleteOrder, Order, OrderFilters } from '../api/ordersApi';
+import { useOrders, useDeleteOrder, Order, OrderFilters, orderTablesLabel } from '../api/ordersApi';
+import { useStoreTables } from '../../tables/api/tablesApi';
 import { DataTable } from '../../../components/common/DataTable';
 import { Button } from '../../../components/common/Button';
 import { StatusBadge } from '../../../components/common/StatusBadge';
@@ -52,9 +53,11 @@ const OrderList = () => {
     const deleteOrderMutation = useDeleteOrder();
 
     const selectedStore = stores?.find(s => s.id === filters.store_id);
+    const { data: storeTables = [] } = useStoreTables(filters.store_id);
 
     const handleFilterChange = (key: string, value: any) => {
-        setFilters((prev: any) => ({ ...prev, [key]: value }));
+        // A table belongs to one store, so changing store drops the table filter
+        setFilters((prev: any) => ({ ...prev, [key]: value, ...(key === 'store_id' ? { table_id: '' } : {}) }));
     };
 
     const clearFilters = () => {
@@ -65,6 +68,7 @@ const OrderList = () => {
             payment_method: '',
             start_date: '',
             end_date: '',
+            table_id: '',
         });
         setDateValue({ startDate: null, endDate: null });
     };
@@ -144,6 +148,11 @@ const OrderList = () => {
             accessorKey: 'order_type',
             header: 'Type',
             cell: (info) => <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{info.getValue() as string}</span>
+        },
+        {
+            id: 'table',
+            header: 'Table',
+            cell: (info) => <span className="text-sm text-zinc-600 dark:text-zinc-300">{orderTablesLabel(info.row.original) || '—'}</span>
         },
         {
             accessorKey: 'created_at',
@@ -257,6 +266,15 @@ const OrderList = () => {
                         value={filters.payment_method}
                         onChange={(val) => handleFilterChange('payment_method', val)}
                     />
+                    {storeTables.length > 0 && (
+                        <Select
+                            label="Table"
+                            placeholder="All Tables"
+                            options={storeTables.map(t => ({ label: t.name || t.table_number, value: t.id }))}
+                            value={filters.table_id || ''}
+                            onChange={(val) => handleFilterChange('table_id', val)}
+                        />
+                    )}
                     <div className="flex flex-col gap-1.5 w-full">
                         <DateRangePicker
                             label="Date Range"

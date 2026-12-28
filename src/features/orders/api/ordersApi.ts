@@ -40,6 +40,17 @@ export interface BillingDetails {
     sac_code?: string;
 }
 
+export interface OrderTableRef {
+    id: string;
+    table_number: string;
+    name?: string | null;
+    floor_id: string;
+}
+
+/** "T1 + T2": the tables a dine-in order holds (or held last, once closed). */
+export const orderTablesLabel = (order: { tables?: OrderTableRef[] }) =>
+    (order.tables || []).map(t => t.name || t.table_number).join(' + ');
+
 export interface Order {
     id: string;
     order_number?: string;
@@ -79,6 +90,10 @@ export interface Order {
     items: OrderItem[];
     deals: OrderDeal[];
     store: Store;
+    table_id?: string | null;
+    reservation_id?: string | null;
+    covers?: number | null;
+    tables?: OrderTableRef[];
 }
 
 export interface OrderFilters {
@@ -90,6 +105,7 @@ export interface OrderFilters {
     search?: string;
     start_date?: string;
     end_date?: string;
+    table_id?: string;
 }
 
 export const useOrders = (filters: OrderFilters, options?: { refetchInterval?: number }) => {
@@ -105,6 +121,7 @@ export const useOrders = (filters: OrderFilters, options?: { refetchInterval?: n
             if (filters.search) params.append('search', filters.search);
             if (filters.start_date) params.append('start_date', filters.start_date);
             if (filters.end_date) params.append('end_date', filters.end_date);
+            if (filters.table_id) params.append('table_id', filters.table_id);
 
             const { data } = await api.get<Order[]>(`/orders/?${params.toString()}`);
             return data;
@@ -224,6 +241,24 @@ export const useCreateOrder = () => {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['orders'] });
             queryClient.invalidateQueries({ queryKey: ['store-stats'] });
+        },
+    });
+};
+
+/** Move an open dine-in order to free tables (the first is the main table). */
+export const useTransferTable = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ orderId, tableId, combinedTableIds = [] }: { orderId: string; tableId: string; combinedTableIds?: string[] }) => {
+            const { data } = await api.post<Order>(`/orders/${orderId}/transfer-table`, {
+                table_id: tableId,
+                combined_table_ids: combinedTableIds,
+            });
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['live-tables'] });
         },
     });
 };

@@ -283,3 +283,21 @@ export const useCancelReservation = () => {
         },
     });
 };
+
+/** Seat the party: the reservation becomes SEATED and a draft order opens on its tables. */
+export const useSeatReservation = () => {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ reservationId }: { reservationId: string; storeId: string }) => {
+            const res = await api.post<{ id: string; order_number?: string }>(
+                `/table-management/reservations/${reservationId}/seat`
+            );
+            return res.data;
+        },
+        onSuccess: (_, vars) => {
+            qc.invalidateQueries({ queryKey: ['reservations', vars.storeId] });
+            qc.invalidateQueries({ queryKey: ['orders'] });
+            qc.invalidateQueries({ queryKey: ['live-tables'] });
+        },
+    });
+};

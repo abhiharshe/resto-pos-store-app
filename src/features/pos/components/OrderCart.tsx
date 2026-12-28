@@ -12,6 +12,9 @@ import {
     removeDealFromCart,
     incrementDealQuantity,
     decrementDealQuantity,
+    loadOrder,
+    setTable,
+    startAddingToOrder,
 } from "../slices/cartSlice";
 import { Button } from "../../../components/common/Button";
 import IconButton from "../../../components/common/IconButton";
@@ -19,8 +22,11 @@ import IconButton from "../../../components/common/IconButton";
 import { motion, AnimatePresence, useAnimation } from "motion/react";
 import CheckoutModal from "./CheckoutModal";
 import DraftOrdersModal from "./DraftOrdersModal";
-import { useCreateOrder, useOrderPreview } from "../api/posApi";
+import { fetchOrder, useAddOrderItems, useCreateOrder, useOrderPreview, useStoreFrontMenuItems } from "../api/posApi";
 import { toOrderPayload } from "../utils/orderPayload";
+import { orderToCart } from "../utils/orderToCart";
+import TablePickerModal from "../../tables/components/TablePickerModal";
+import { LiveTable, tableLabel, useLiveTables } from "../../tables/api/tablesApi";
 import BillLines from "./BillLines";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../../../utils/api";
@@ -226,7 +232,7 @@ const CartDealCard: React.FC<{ deal: any }> = ({ deal }) => {
 const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerClick?: () => void, onEditItem?: (item: CartItem) => void }> = ({ setIsCartOpen, onCustomerClick, onEditItem }) => {
     const dispatch = useAppDispatch();
     const cart = useAppSelector((state) => state.cart);
-    const { items, deals, customerName, customerPhone, orderType, paymentMode, couponCode } = cart;
+    const { items, deals, customerName, customerPhone, orderType, paymentMode, couponCode, tableId, tableLabel: chosenTable, appendToOrder } = cart;
     const preview = useOrderPreview(toOrderPayload(cart));
 
     const cartCount = items.reduce((acc: number, item: CartItem) => acc + item.quantity, 0) +
@@ -238,6 +244,55 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
 
 
     const { mutateAsync: createOrder, isPending: isSavingDraft } = useCreateOrder();
+    const { mutateAsync: addItems, isPending: isAddingItems } = useAddOrderItems();
+    const { data: menuItems } = useStoreFrontMenuItems();
+    const [isTablePickerOpen, setIsTablePickerOpen] = useState(false);
+
+    // A store with tables in service must seat every dine-in order (the server enforces this too)
+    const { data: liveTables = [] } = useLiveTables(cart.selectedStoreId);
+    const storeUsesTables = liveTables.some(t => t.occupancy !== 'UNAVAILABLE');
+    const needsTable = orderType === 'DINE_IN' && storeUsesTables && !tableId;
+    const isEmpty = items.length === 0 && deals.length === 0;
+
+    // An occupied table is one open order: resume its draft, or add food to the placed order
+    const handleOpenTableOrder = async (table: LiveTable) => {
+        if (!table.open_order_id) return;
+        if (!isEmpty) {
+            toast.error("Save or clear the current cart before opening another table's order");
+            return;
+        }
+        try {
+            const order = await fetchOrder(table.open_order_id);
+            if (order.status === 'DRAFT') {
+                if (!menuItems) return;
+                dispatch(loadOrder(orderToCart(order, menuItems, cart)));
+                toast.success(`Resumed the order at ${tableLabel(table)}`);
+            } else {
+                dispatch(startAddingToOrder({
+                    id: order.id,
+                    orderNumber: order.order_number || '',
+                    tableId: table.id,
+                    tableLabel: (order.tables || []).map(t => t.name || t.table_number).join(' + ') || tableLabel(table),
+                }));
+                toast.success(`Adding to order ${order.order_number} at ${tableLabel(table)}`);
+            }
+            setIsTablePickerOpen(false);
+        } catch (error) {
+            toast.error(getApiErrorMessage(error, "Could not open that table's order"));
+        }
+    };
+
+    const handleAddToOrder = async () => {
+        if (!appendToOrder || isEmpty) return;
+        const { items: newItems, deals: newDeals } = toOrderPayload(cart);
+        try {
+            await addItems({ orderId: appendToOrder.id, items: newItems, deals: newDeals });
+            toast.success(`Added to order ${appendToOrder.orderNumber}`);
+            dispatch(clearCart());
+        } catch (error) {
+            toast.error(getApiErrorMessage(error, "Failed to add items to the order"));
+        }
+    };
 
     const handleSaveAsDraft = async () => {
         if (items.length === 0 && deals.length === 0) {
@@ -298,8 +353,8 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
                             variant="ghost"
                             size="md"
                             onClick={handleSaveAsDraft}
-                            disabled={isSavingDraft || (items.length === 0 && deals.length === 0)}
-                            title="Save as Draft"
+                            disabled={isSavingDraft || isEmpty || needsTable || !!appendToOrder}
+                            title={needsTable ? "Choose a table first" : "Save as Draft"}
                         />
                     </div>
                     <IconButton
@@ -370,8 +425,33 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
                     </div>
                 )}
 
+                {appendToOrder && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                        <p className="text-xs font-semibold">
+                            <i className="ri-add-circle-line me-1" aria-hidden="true"></i>
+                            Adding to order {appendToOrder.orderNumber} · {chosenTable}
+                        </p>
+                        <button onClick={() => dispatch(clearCart())} className="text-xs font-semibold underline">Stop</button>
+                    </div>
+                )}
+
+                {orderType === 'DINE_IN' && storeUsesTables && !appendToOrder && (
+                    <button
+                        onClick={() => setIsTablePickerOpen(true)}
+                        className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border text-sm transition-all ${tableId
+                            ? 'border-indigo-100 bg-indigo-50 text-indigo-700 dark:border-indigo-900/30 dark:bg-indigo-900/10 dark:text-indigo-300'
+                            : 'border-dashed border-amber-400 text-amber-700 dark:text-amber-300'}`}
+                    >
+                        <span className="flex items-center gap-2 font-semibold">
+                            <i className="ri-layout-grid-line" aria-hidden="true"></i>
+                            {tableId ? `Table ${chosenTable}${cart.covers ? ` · ${cart.covers} guests` : ''}` : 'Choose a table'}
+                        </span>
+                        <span className="text-xs">{tableId ? 'Change' : 'Required'}</span>
+                    </button>
+                )}
+
                 <div className="grid grid-cols-1 gap-3">
-                    <div className="space-y-2">
+                    <div className={`space-y-2 ${appendToOrder ? 'hidden' : ''}`}>
                         <h3 className="text-sm font-medium text-gray-400 uppercase tracking-widest ml-1">Order Type</h3>
                         <div className="flex gap-1 bg-gray-100 dark:bg-neutral-800 p-1 rounded-xl border dark:border-zinc-700">
                             {(['DINE_IN', 'PICKUP', 'DELIVERY'] as const).map((type) => (
@@ -421,15 +501,28 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
                     )}
                 </div>
 
-                <Button
-                    variant="primary"
-                    className="w-full py-2 text-sm font-semibold shadow-lg shadow-indigo-100 dark:shadow-none rounded-2xl"
-                    disabled={items.length === 0 && deals.length === 0}
-                    onClick={handleCheckout}
-                >
-                    Checkout
-                    <i className="ri-arrow-right-line ms-2"></i>
-                </Button>
+                {appendToOrder ? (
+                    <Button
+                        variant="primary"
+                        className="w-full py-2 text-sm font-semibold shadow-lg shadow-indigo-100 dark:shadow-none rounded-2xl"
+                        disabled={isEmpty || isAddingItems}
+                        onClick={handleAddToOrder}
+                    >
+                        {isAddingItems ? 'Adding…' : `Add to order ${appendToOrder.orderNumber}`}
+                        <i className="ri-add-line ms-2"></i>
+                    </Button>
+                ) : (
+                    <Button
+                        variant="primary"
+                        className="w-full py-2 text-sm font-semibold shadow-lg shadow-indigo-100 dark:shadow-none rounded-2xl"
+                        disabled={isEmpty || needsTable}
+                        onClick={handleCheckout}
+                        title={needsTable ? 'Choose a table first' : undefined}
+                    >
+                        {needsTable ? 'Choose a table to check out' : 'Checkout'}
+                        <i className="ri-arrow-right-line ms-2"></i>
+                    </Button>
+                )}
             </div>
 
 
@@ -442,6 +535,19 @@ const OrderCart: React.FC<{ setIsCartOpen: (open: boolean) => void, onCustomerCl
             <DraftOrdersModal
                 isOpen={isDraftModalOpen}
                 onClose={() => setIsDraftModalOpen(false)}
+            />
+            <TablePickerModal
+                isOpen={isTablePickerOpen}
+                onClose={() => setIsTablePickerOpen(false)}
+                storeId={cart.selectedStoreId}
+                mode="seat"
+                currentOrderId={cart.activeOrderId}
+                initial={{ tableId, combinedTableIds: cart.combinedTableIds, covers: cart.covers }}
+                onConfirm={(choice) => {
+                    dispatch(setTable({ ...choice, tableLabel: choice.label }));
+                    setIsTablePickerOpen(false);
+                }}
+                onOpenOrder={handleOpenTableOrder}
             />
         </div>
     );

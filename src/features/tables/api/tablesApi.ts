@@ -281,3 +281,41 @@ export const useBatchUpdateCombinations = () => {
         },
     });
 };
+
+// --- Live occupancy (derived on the server from open orders) ---
+export type TableOccupancy = 'FREE' | 'OCCUPIED' | 'RESERVED' | 'UNAVAILABLE';
+
+export interface LiveTable {
+    id: string;
+    table_number: string;
+    name?: string | null;
+    floor_id: string;
+    floor_name: string;
+    capacity: number;
+    status: TableStatus;
+    occupancy: TableOccupancy;
+    open_order_id?: string | null;
+    open_order_number?: string | null;
+    open_order_status?: string | null;
+    elapsed_minutes?: number | null;
+    bill_printed: boolean;
+    covers?: number | null;
+    order_total?: number | null;
+    reservation_id?: string | null;
+    reservation_name?: string | null;
+    reservation_time?: string | null;
+}
+
+export const tableLabel = (t: { table_number: string; name?: string | null }) => t.name || t.table_number;
+
+export const useLiveTables = (storeId?: string | null, options?: { refetchInterval?: number }) => {
+    return useQuery({
+        queryKey: ['live-tables', storeId],
+        queryFn: async () => {
+            const { data } = await api.get<LiveTable[]>(`/table-management/stores/${storeId}/tables/live`);
+            return data;
+        },
+        enabled: !!storeId,
+        refetchInterval: options?.refetchInterval ?? 15000,
+    });
+};

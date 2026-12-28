@@ -133,11 +133,19 @@ export interface OrderCreate {
     items: OrderItemCreate[];
     deals?: OrderDealCreate[];
     coupon_code?: string;
+    table_id?: string;
+    combined_table_ids?: string[];
+    covers?: number;
+    replaces_order_id?: string;
 }
 
 export interface OrderResponse {
     id: string;
+    order_number?: string;
     store_id: string;
+    table_id?: string | null;
+    covers?: number | null;
+    tables?: { id: string; table_number: string; name?: string | null; floor_id: string }[];
     subtotal?: number;
     sub_total?: number;
     tax_amount?: number;
@@ -265,6 +273,7 @@ export const useCreateOrder = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['live-tables'] });
         },
     });
 };
@@ -288,6 +297,25 @@ export const useUpdateOrderStatus = () => {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['orders'] });
+        },
+    });
+};
+export const fetchOrder = async (orderId: string) => {
+    const { data } = await api.get<OrderResponse>(`orders/${orderId}`);
+    return data;
+};
+
+/** More food for an order already placed (e.g. a second round at the same table). */
+export const useAddOrderItems = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ orderId, items, deals }: { orderId: string; items: OrderItemCreate[]; deals?: OrderDealCreate[] }) => {
+            const { data } = await api.post<OrderResponse>(`orders/${orderId}/items`, { items, deals: deals ?? [] });
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['live-tables'] });
         },
     });
 };

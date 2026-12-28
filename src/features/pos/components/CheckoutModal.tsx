@@ -14,7 +14,7 @@ import {
 import { Button } from "../../../components/common/Button";
 import IconButton from "../../../components/common/IconButton";
 import { PhoneInput } from "../../../components/common/PhoneInput";
-import { useCreateOrder, useUpdateOrderStatus, useOrderPreview } from "../api/posApi";
+import { useCreateOrder, useOrderPreview } from "../api/posApi";
 import { toOrderPayload } from "../utils/orderPayload";
 import BillLines from "./BillLines";
 import BillActions from "../../orders/components/BillActions";
@@ -31,12 +31,10 @@ interface CheckoutModalProps {
 const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     const dispatch = useAppDispatch();
     const createOrderMutation = useCreateOrder();
-    const updateOrderStatusMutation = useUpdateOrderStatus();
     const cart = useAppSelector((state) => state.cart);
     const {
         items,
         deals,
-        activeOrderId,
         customerName,
         customerPhone,
         customerAddress,
@@ -161,14 +159,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
             const placed = await createOrderMutation.mutateAsync(orderData);
             setPlacedOrder(placed as unknown as Order);
 
-            // The order exists now, so a problem tidying up the draft must not read as a failed order
-            if (activeOrderId) {
-                try {
-                    await updateOrderStatusMutation.mutateAsync({ orderId: String(activeOrderId), status: 'CANCELLED' });
-                } catch (error) {
-                    toast.error(getApiErrorMessage(error, "Order placed, but the old draft could not be removed"));
-                }
-            }
+            // A resumed draft was cancelled by the server in the same step (replaces_order_id)
             dispatch(clearCart());
         } catch (error) {
             toast.error(getApiErrorMessage(error, "Failed to place order. Please try again."));

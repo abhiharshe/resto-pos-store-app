@@ -11,6 +11,11 @@ export const toOrderPayload = (cart: CartState): OrderCreate => ({
     guest_address: cart.customerAddress,
     delivery_distance_km: cart.orderType === 'DELIVERY' ? cart.deliveryDistanceKm : undefined,
     coupon_code: cart.couponCode || undefined,
+    table_id: cart.orderType === 'DINE_IN' && cart.tableId ? cart.tableId : undefined,
+    combined_table_ids: cart.orderType === 'DINE_IN' && cart.tableId ? cart.combinedTableIds : undefined,
+    covers: cart.covers || undefined,
+    // A resumed draft is cancelled by the server in the same step, handing over its table
+    replaces_order_id: cart.activeOrderId || undefined,
     // Free promotion lines are added by the server
     items: cart.items.filter(item => !item.isPromoItem).map(item => ({
         menu_item_id: item.id,

@@ -10,7 +10,9 @@ import {
     useStoreReservations,
     useUpdateReservationStatus,
     useCancelReservation,
+    useSeatReservation,
 } from '../api/reservationsApi';
+import { getApiErrorMessage } from '../../../utils/api';
 import { NewReservationModal } from '../components/NewReservationModal';
 import Container from '../../../components/shared/Container';
 import { Select } from '../../../components/common/Select';
@@ -46,6 +48,17 @@ export const ReservationList: React.FC = () => {
 
     const updateStatus = useUpdateReservationStatus();
     const cancelReservation = useCancelReservation();
+    const seatReservation = useSeatReservation();
+
+    // Seating opens a draft order that holds the booked tables until food is ordered
+    const handleSeat = async (reservation: Reservation) => {
+        try {
+            const order = await seatReservation.mutateAsync({ reservationId: reservation.id, storeId: effectiveStoreId });
+            toast.success(`Seated. Order ${order.order_number ?? ''} is open on the POS drafts`);
+        } catch (err) {
+            toast.error(getApiErrorMessage(err, 'Failed to seat the party'));
+        }
+    };
 
     const handleStatusChange = async (reservation: Reservation, nextStatus: ReservationStatus) => {
         try {
@@ -366,7 +379,8 @@ export const ReservationList: React.FC = () => {
                                                         <Button
                                                             size="sm"
                                                             variant="secondary"
-                                                            onClick={() => handleStatusChange(r, 'SEATED')}
+                                                            disabled={seatReservation.isPending}
+                                                            onClick={() => handleSeat(r)}
                                                         >
                                                             Seat
                                                         </Button>

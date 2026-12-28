@@ -112,6 +112,7 @@ const SessionLayout = () => {
     const canKds = checkUserPermission(user, 'kds:access') && (user?.role === 'SUPER_ADMIN' || user?.store?.has_kds);
     const canRecipes = checkUserPermission(user, 'recipes:manage');
     const canFloors = checkUserPermission(user, 'floors:manage');
+    const canLiveTables = canFloors || checkUserPermission(user, 'pos:access') || checkUserPermission(user, 'orders:manage');
     const canReservations = checkUserPermission(user, 'reservations:manage') || checkUserPermission(user, 'reservations:view');
 
     const canMenu = checkUserPermission(user, 'menu:manage');
@@ -205,13 +206,16 @@ const SessionLayout = () => {
                                 </NavSection>
                             )}
 
-                            {(canPos || canOrders || canKds || canRecipes || canFloors || canReservations) && (
+                            {(canPos || canOrders || canKds || canRecipes || canFloors || canLiveTables || canReservations) && (
                                 <NavSection label="Operations">
                                     {canPos && (
                                         <NavItem to="/pos" icon="ri-shopping-cart-line" label="POS Terminal" isOpen={isSidebarOpen} />
                                     )}
                                     {canOrders && (
                                         <NavItem to="/orders" icon="ri-file-list-3-line" label="Orders List" isOpen={isSidebarOpen} />
+                                    )}
+                                    {canLiveTables && (
+                                        <NavItem to="/tables/live" icon="ri-table-line" label="Live Tables" isOpen={isSidebarOpen} />
                                     )}
                                     {canFloors && (
                                         <NavItem to="/tables" icon="ri-layout-grid-line" label="Floors & Tables" isOpen={isSidebarOpen} />
@@ -306,6 +310,9 @@ const SessionLayout = () => {
                             )}
                             {canOrders && (
                                 <NavItem to="/orders" icon="ri-file-list-3-line" label="Orders" isOpen={false} />
+                            )}
+                            {canLiveTables && (
+                                <NavItem to="/tables/live" icon="ri-table-line" label="Live Tables" isOpen={false} />
                             )}
                             {canFloors && (
                                 <NavItem to="/tables" icon="ri-layout-grid-line" label="Tables" isOpen={false} />
