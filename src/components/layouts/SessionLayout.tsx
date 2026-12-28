@@ -123,6 +123,8 @@ const SessionLayout = () => {
     const canPromotions = checkUserPermission(user, 'promotions:manage');
     const hasMarketingSection = canCustomers || canCoupons || canPromotions;
 
+    const canExpenses = checkUserPermission(user, 'expenses:manage');
+
     const canStores = user?.role === 'SUPER_ADMIN';
     const canApprovals = user?.role === 'SUPER_ADMIN' || user?.role === 'STORE_ADMIN' || checkUserPermission(user, 'approvals:manage');
     const canUsers = checkUserPermission(user, 'users:manage');
@@ -256,6 +258,12 @@ const SessionLayout = () => {
                                 </NavSection>
                             )}
 
+                            {canExpenses && (
+                                <NavSection label="Finance">
+                                    <NavItem to="/expenses" icon="ri-wallet-3-line" label="Expenses" isOpen={isSidebarOpen} />
+                                </NavSection>
+                            )}
+
                             {hasAdminSection && (
                                 <NavSection label="Administration">
                                     {canStores && (
@@ -334,6 +342,11 @@ const SessionLayout = () => {
                             )}
                             {canPromotions && (
                                 <NavItem to="/promotions" icon="ri-megaphone-line" label="Promotions" isOpen={false} />
+                            )}
+
+                            {/* Finance */}
+                            {canExpenses && (
+                                <NavItem to="/expenses" icon="ri-wallet-3-line" label="Expenses" isOpen={false} />
                             )}
 
                             {/* Admin */}
