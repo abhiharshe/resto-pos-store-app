@@ -164,3 +164,78 @@ export const useStoreStats = (storeId?: string | number) => {
         refetchInterval: 30000, // Refetch every 30 seconds
     });
 };
+
+// ---- Store dashboard (store admin / manager / cashier / kitchen) ----
+
+export interface HourlySalesPoint {
+    hour: number; // 0-23, store-local
+    revenue: number;
+    order_count: number;
+}
+
+export interface StoreSalesSummary {
+    total_revenue: number;
+    revenue_growth_pct: number;
+    total_orders: number;
+    orders_growth_pct: number;
+    average_ticket: number;
+    average_ticket_growth_pct: number;
+    cancelled_orders: number;
+    sales_by_order_type: SalesByOrderTypeStat[];
+    sales_by_payment_method: SalesByPaymentMethodStat[];
+    top_selling_items: SalesByItemStat[];
+    hourly_sales: HourlySalesPoint[];
+}
+
+export interface ItemStatusCount {
+    status: string;
+    count: number;
+}
+
+export interface StoreLiveStatus {
+    open_orders: number;
+    orders_by_status: OrderStatusCount[];
+    items_by_status: ItemStatusCount[];
+}
+
+export interface MyOrdersSummary {
+    order_count: number;
+    revenue: number;
+    open_orders: number;
+}
+
+export interface StoreDashboardResponse {
+    store_id: string;
+    store_name: string;
+    timezone: string;
+    start_date: string;
+    end_date: string;
+    /** Only present for users with orders:manage */
+    sales?: StoreSalesSummary | null;
+    unpaid_orders: number;
+    live: StoreLiveStatus;
+    mine: MyOrdersSummary;
+}
+
+export interface StoreDashboardParams {
+    storeId?: string | null;
+    /** Store-local YYYY-MM-DD; both default to today in the store's time zone */
+    startDate?: string | null;
+    endDate?: string | null;
+}
+
+export const useStoreDashboard = (params?: StoreDashboardParams) => {
+    return useQuery({
+        queryKey: ['store-dashboard', params?.storeId, params?.startDate, params?.endDate],
+        queryFn: async () => {
+            const searchParams = new URLSearchParams();
+            if (params?.storeId) searchParams.append('store_id', params.storeId);
+            if (params?.startDate) searchParams.append('start_date', params.startDate);
+            if (params?.endDate) searchParams.append('end_date', params.endDate);
+            const qs = searchParams.toString();
+            const { data } = await api.get<StoreDashboardResponse>(`/dashboard/store${qs ? `?${qs}` : ''}`);
+            return data;
+        },
+        refetchInterval: 30000,
+    });
+};
