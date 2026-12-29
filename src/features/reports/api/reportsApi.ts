@@ -106,7 +106,21 @@ export const useVoidsReport = (params: ReportParams) =>
         queryFn: async () => (await api.get<VoidsReport>('/reports/voids', { params: queryParams(params) })).data,
     });
 
-export const downloadReportCsv = async (kind: 'sales' | 'tax' | 'discounts' | 'voids', params: ReportParams) => {
+export interface PnlReport {
+    start_date: string;
+    end_date: string;
+    summary: { gross_revenue: number; refunds: number; net_revenue: number; expenses: number; profit: number };
+    by_store: { store_id: string; store_name: string; gross_revenue: number; refunds: number; net_revenue: number; expenses: number; profit: number }[];
+    expenses_by_type: { type: string; amount: number }[];
+}
+
+export const usePnlReport = (params: ReportParams) =>
+    useQuery({
+        queryKey: ['reports', 'pnl', params],
+        queryFn: async () => (await api.get<PnlReport>('/reports/pnl', { params: queryParams(params) })).data,
+    });
+
+export const downloadReportCsv = async (kind: 'sales' | 'tax' | 'discounts' | 'voids' | 'pnl', params: ReportParams) => {
     const res = await api.get<Blob>(`/reports/export/${kind}`, {
         params: queryParams(params),
         responseType: 'blob',

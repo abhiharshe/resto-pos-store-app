@@ -9,12 +9,13 @@ import { useStores } from '../../stores/api/storesApi';
 import {
     downloadReportCsv,
     useDiscountsReport,
+    usePnlReport,
     useSalesReport,
     useTaxReport,
     useVoidsReport,
 } from '../api/reportsApi';
 
-type Tab = 'sales' | 'tax' | 'discounts' | 'voids';
+type Tab = 'sales' | 'tax' | 'discounts' | 'voids' | 'pnl';
 
 const todayStr = () => new Date().toISOString().slice(0, 10);
 const daysAgoStr = (n: number) => new Date(Date.now() - n * 86400_000).toISOString().slice(0, 10);
@@ -41,6 +42,7 @@ const ReportsPage: React.FC = () => {
     const tax = useTaxReport(params);
     const discounts = useDiscountsReport(params);
     const voids = useVoidsReport(params);
+    const pnl = usePnlReport(params);
 
     const exportCsv = async () => {
         try {
@@ -55,7 +57,7 @@ const ReportsPage: React.FC = () => {
             <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                     <h1 className="text-2xl font-black text-neutral-900 dark:text-white">Reports</h1>
-                    <p className="text-sm text-zinc-500">Sales (net of refunds), GST tax, discounts, and voids/cancellations.</p>
+                    <p className="text-sm text-zinc-500">Sales (net of refunds), GST tax, discounts, voids, and P&L.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     {isSuper && (
@@ -74,15 +76,15 @@ const ReportsPage: React.FC = () => {
                 </div>
             </div>
 
-            <div className="flex gap-2 border-b border-zinc-200 dark:border-mauve-800">
-                {(['sales', 'tax', 'discounts', 'voids'] as Tab[]).map((t) => (
+            <div className="flex gap-2 border-b border-zinc-200 dark:border-mauve-800 overflow-x-auto">
+                {(['sales', 'tax', 'discounts', 'voids', 'pnl'] as Tab[]).map((t) => (
                     <button
                         key={t}
                         type="button"
                         onClick={() => setTab(t)}
-                        className={`px-4 py-2 text-sm font-semibold border-b-2 capitalize ${tab === t ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-zinc-500'}`}
+                        className={`px-4 py-2 text-sm font-semibold border-b-2 whitespace-nowrap capitalize ${tab === t ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-zinc-500'}`}
                     >
-                        {t === 'voids' ? 'Voids & Refunds' : t}
+                        {t === 'voids' ? 'Voids & Refunds' : t === 'pnl' ? 'Profit & Loss' : t}
                     </button>
                 ))}
             </div>
@@ -176,6 +178,33 @@ const ReportsPage: React.FC = () => {
                             <div key={r.id} className="flex justify-between py-1 text-sm"><span>{r.method} · {r.reason}</span><span className="font-semibold text-red-500">{currency}{r.amount.toFixed(2)}</span></div>
                         ))}
                     </Card>
+                </div>
+            )}
+
+            {tab === 'pnl' && pnl.data && (
+                <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <Card><p className="text-xs text-zinc-400 uppercase">Net Revenue</p><p className="text-2xl font-black">{currency}{pnl.data.summary.net_revenue.toFixed(2)}</p></Card>
+                        <Card><p className="text-xs text-zinc-400 uppercase">Expenses</p><p className="text-2xl font-black text-amber-600">{currency}{pnl.data.summary.expenses.toFixed(2)}</p></Card>
+                        <Card><p className="text-xs text-zinc-400 uppercase">Profit / Loss</p><p className={`text-2xl font-black ${pnl.data.summary.profit >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>{currency}{pnl.data.summary.profit.toFixed(2)}</p></Card>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                        <Card>
+                            <h3 className="text-xs font-semibold uppercase text-zinc-400 mb-2">By Store</h3>
+                            {pnl.data.by_store.map((s) => (
+                                <div key={s.store_id} className="flex justify-between py-1.5 text-sm border-b last:border-0">
+                                    <span className="font-semibold">{s.store_name}</span>
+                                    <span className={s.profit >= 0 ? 'text-emerald-600 font-semibold' : 'text-red-500 font-semibold'}>{currency}{s.profit.toFixed(2)}</span>
+                                </div>
+                            ))}
+                        </Card>
+                        <Card>
+                            <h3 className="text-xs font-semibold uppercase text-zinc-400 mb-2">Expenses by Type</h3>
+                            {pnl.data.expenses_by_type.map((e) => (
+                                <div key={e.type} className="flex justify-between py-1.5 text-sm border-b last:border-0"><span>{e.type}</span><span className="font-semibold">{currency}{e.amount.toFixed(2)}</span></div>
+                            ))}
+                        </Card>
+                    </div>
                 </div>
             )}
         </div>
