@@ -7,6 +7,8 @@ import { toggleTheme } from '../../ui/slices/uiSlice';
 import { Button } from '../../../components/common/Button';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-hot-toast';
+import { useShiftStatus } from '../../shifts/api/shiftsApi';
+import { useHasPermission } from '../../../hooks/usePermission';
 
 interface PosHeaderProps {
     onStoreClick?: () => void;
@@ -20,6 +22,8 @@ export const PosHeader: React.FC<PosHeaderProps> = ({ onStoreClick, onNewOrderCl
     const { theme } = useAppSelector((state) => state.ui);
     const { selectedStore } = useAppSelector((state) => state.cart);
     const { user } = useAppSelector((state) => state.auth);
+    const canManageShifts = useHasPermission('shifts:manage');
+    const { data: shiftStatus } = useShiftStatus(selectedStore?.id || user?.store_id || '');
     const [currentTime, setCurrentTime] = useState(moment().format('h:mm A'));
     const currentDate = moment().format('ddd, MMM Do, YYYY');
     const [isFullScreen, setIsFullScreen] = useState<boolean>(!!document.fullscreenElement);
@@ -130,6 +134,25 @@ export const PosHeader: React.FC<PosHeaderProps> = ({ onStoreClick, onNewOrderCl
                     <span className='text-sm text-zinc-700 dark:text-zinc-400'>
                         <span className='py-1 px-2 rounded-lg border border-amber-200 bg-amber-50 mr-1 hidden md:inline-block'>{currentDate}</span>
                         <span className='py-1 px-2 rounded-lg border border-indigo-200 bg-indigo-50 mr-1 hidden md:inline-block'>{currentTime}</span>
+                        {shiftStatus && (
+                            <button
+                                type="button"
+                                onClick={() => canManageShifts && navigate('/shifts')}
+                                className={`py-1 px-2 rounded-lg border text-xs font-semibold hidden md:inline-block ${shiftStatus.open_shifts.length > 0
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : shiftStatus.require_open_shift
+                                        ? 'border-red-200 bg-red-50 text-red-700'
+                                        : 'border-zinc-200 bg-zinc-50 text-zinc-600'
+                                    } ${canManageShifts ? 'cursor-pointer hover:opacity-80' : 'cursor-default'}`}
+                            >
+                                <i className="ri-safe-2-line mr-1" />
+                                {shiftStatus.open_shifts.length === 0
+                                    ? 'No Shift Open'
+                                    : shiftStatus.open_shifts.length === 1
+                                        ? '1 Shift Open'
+                                        : `${shiftStatus.open_shifts.length} Shifts Open`}
+                            </button>
+                        )}
                     </span>
                 </div>
             </div>

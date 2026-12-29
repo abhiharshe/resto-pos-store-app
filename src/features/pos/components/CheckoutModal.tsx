@@ -23,6 +23,7 @@ import { tendersTotal } from "../../orders/utils/payments";
 import { useValidateCoupon } from "../../coupons/api/couponsApi";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../../../utils/api";
+import { shiftLabel, useShiftStatus } from "../../shifts/api/shiftsApi";
 
 interface CheckoutModalProps {
     isOpen: boolean;
@@ -47,6 +48,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     } = cart;
     const preview = useOrderPreview(toOrderPayload(cart));
     const bill = preview.data;
+    const { data: shiftStatus } = useShiftStatus(selectedStoreId || '');
+    const openShifts = shiftStatus?.open_shifts ?? [];
+    const shiftBlocked = !!shiftStatus?.require_open_shift && openShifts.length === 0;
+    const [selectedShiftId, setSelectedShiftId] = useState<string>('');
+    const effectiveShiftId = openShifts.length === 1 ? openShifts[0].id : (selectedShiftId || undefined);
 
     // Holds the text only while typing, so the field can be emptied
     const [typedDistance, setDistanceKm] = useState<string | null>(null);
@@ -80,6 +86,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     const tenders = taken.total === effectiveTotal ? taken.tenders : [];
     const setTenders = (next: PaymentCreate[]) => setTaken({ total: effectiveTotal, tenders: next });
     const payments = pendingTender ? [...tenders, pendingTender] : tenders;
+    const needsShiftPick = openShifts.length > 1 && payments.length > 0 && !effectiveShiftId;
     const paying = tendersTotal(payments);
     const due = Math.max(0, Math.round((effectiveTotal - paying) * 100) / 100);
 
@@ -152,7 +159,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
         }
 
         try {
-            const orderData = { ...toOrderPayload(cart), payments };
+            const orderData = {
+                ...toOrderPayload(cart),
+                payments,
+                ...(effectiveShiftId ? { shift_id: effectiveShiftId } : {}),
+            };
 
             const placed = await createOrderMutation.mutateAsync(orderData);
             setPlacedOrder(placed as unknown as Order);
@@ -165,7 +176,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
         }
     };
 
-    const isPayDisabled = !isTotalReady || (showErrors && !isFormValid);
+    const isPayDisabled = !isTotalReady || shiftBlocked || needsShiftPick || (showErrors && !isFormValid);
 
     return (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-400/30 dark:bg-slate-900/30 backdrop-blur-sm p-4">
@@ -300,6 +311,26 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                             <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-widest flex items-center gap-2">
                                 <i className="ri-bank-card-line"></i> Payment
                             </h3>
+                            {shiftBlocked && (
+                                <div className="p-3 rounded-xl border border-red-200 bg-red-50 dark:bg-red-900/20 dark:border-red-900/40 text-xs font-semibold text-red-700 dark:text-red-300">
+                                    No shift is open for this store. Ask a manager or store admin to open a shift before placing sales.
+                                </div>
+                            )}
+                            {openShifts.length > 1 && (
+                                <div className="space-y-1">
+                                    <label className="text-xs font-semibold text-zinc-500 uppercase">Register shift</label>
+                                    <select
+                                        value={selectedShiftId}
+                                        onChange={(e) => setSelectedShiftId(e.target.value)}
+                                        className="w-full px-3 py-2 bg-white dark:bg-neutral-800 border border-zinc-200 dark:border-mauve-800 rounded-xl text-sm font-semibold text-neutral-900 dark:text-white"
+                                    >
+                                        <option value="">Choose shift…</option>
+                                        {openShifts.map((s) => (
+                                            <option key={s.id} value={s.id}>{shiftLabel(s)}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
                             <TenderEntry
                                 balance={effectiveTotal}
                                 tenders={tenders}

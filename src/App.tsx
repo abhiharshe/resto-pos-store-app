@@ -43,6 +43,7 @@ import DealEdit from './features/deals/pages/DealEdit';
 import DealItemsEdit from './features/deals/pages/DealItemsEdit';
 import CustomerList from './features/customers/pages/CustomerList';
 import ExpenseList from './features/expenses/pages/ExpenseList';
+import ShiftPage from './features/shifts/pages/ShiftPage';
 import CustomerDetail from './features/customers/pages/CustomerDetail';
 import RecipeList from './features/recipes/pages/RecipeList';
 import Pos from './features/pos/pages/Pos';
@@ -462,6 +463,14 @@ const router = createBrowserRouter([
                 element: (
                     <ProtectedRoute requiredPermission="expenses:manage">
                         <ExpenseList />
+                    </ProtectedRoute>
+                ),
+            },
+            {
+                path: 'shifts',
+                element: (
+                    <ProtectedRoute requiredPermission="shifts:manage">
+                        <ShiftPage />
                     </ProtectedRoute>
                 ),
             },

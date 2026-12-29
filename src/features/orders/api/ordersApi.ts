@@ -73,6 +73,7 @@ export interface Order {
     invoice_number?: string | null;
     invoice_date?: string | null;
     billing_details?: BillingDetails | null;
+    store_id?: string;
     status: string;
     /** Statuses the server will accept next (forward only; CANCELLED while open) */
     allowed_statuses?: string[];
@@ -210,13 +211,15 @@ export const useGenerateBill = () => {
 export const useAddPayments = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, payments }: { id: string; payments: PaymentCreate[] }) => {
-            const { data } = await api.post<Order>(`/orders/${id}/payments`, { payments });
+        mutationFn: async ({ id, payments, shift_id }: { id: string; payments: PaymentCreate[]; shift_id?: string }) => {
+            const { data } = await api.post<Order>(`/orders/${id}/payments`, { payments, ...(shift_id ? { shift_id } : {}) });
             return data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['orders'] });
             queryClient.invalidateQueries({ queryKey: ['store-stats'] });
+            queryClient.invalidateQueries({ queryKey: ['shifts'] });
+            queryClient.invalidateQueries({ queryKey: ['shift-status'] });
         },
     });
 };
@@ -224,13 +227,15 @@ export const useAddPayments = () => {
 export const useRefundOrder = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async ({ id, ...refund }: { id: string; method: PaymentMethod; amount: number; reason: string; reference?: string }) => {
+        mutationFn: async ({ id, ...refund }: { id: string; method: PaymentMethod; amount: number; reason: string; reference?: string; shift_id?: string }) => {
             const { data } = await api.post<Order>(`/orders/${id}/refunds`, refund);
             return data;
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['orders'] });
             queryClient.invalidateQueries({ queryKey: ['store-stats'] });
+            queryClient.invalidateQueries({ queryKey: ['shifts'] });
+            queryClient.invalidateQueries({ queryKey: ['shift-status'] });
         },
     });
 };

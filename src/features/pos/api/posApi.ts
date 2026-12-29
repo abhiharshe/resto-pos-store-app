@@ -137,6 +137,7 @@ export interface OrderCreate {
     table_id?: string;
     combined_table_ids?: string[];
     covers?: number;
+    shift_id?: string;
     replaces_order_id?: string;
     payments?: PaymentCreate[];
 }
