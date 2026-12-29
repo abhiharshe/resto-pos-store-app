@@ -105,7 +105,7 @@ export const BillSlip: React.FC<BillProps> = ({ order, settings, currency, dupli
             {order.payments && order.payments.length > 0 ? (
                 <>
                     {order.payments.map((p) => (
-                        <Row key={p.id} left={`Paid ${PAYMENT_METHOD_LABELS[p.method]}`} right={money(p.amount)} />
+                        <Row key={p.id} left={`${p.amount < 0 ? 'Refund' : 'Paid'} ${PAYMENT_METHOD_LABELS[p.method]}`} right={money(p.amount)} />
                     ))}
                     {order.cash_received != null && (
                         <>

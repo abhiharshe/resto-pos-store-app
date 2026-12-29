@@ -96,6 +96,8 @@ export interface Order {
     tables?: OrderTableRef[];
     payments?: Payment[];
     amount_paid?: number;
+    amount_refunded?: number;
+    voids?: OrderVoid[];
     balance_due?: number;
 }
 
@@ -114,7 +116,21 @@ export interface PaymentCreate {
 export interface Payment extends PaymentCreate {
     id: string;
     change?: number | null;
+    /** Set on refunds, whose amount is negative */
+    refund_reason?: string | null;
     received_by_id?: string | null;
+    created_at?: string | null;
+}
+
+/** A line that was taken off the order. */
+export interface OrderVoid {
+    id: string;
+    name: string;
+    variant_name?: string | null;
+    quantity: number;
+    amount: number;
+    reason: string;
+    was_in_kitchen: boolean;
     created_at?: string | null;
 }
 
@@ -196,6 +212,35 @@ export const useAddPayments = () => {
     return useMutation({
         mutationFn: async ({ id, payments }: { id: string; payments: PaymentCreate[] }) => {
             const { data } = await api.post<Order>(`/orders/${id}/payments`, { payments });
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['store-stats'] });
+        },
+    });
+};
+
+export const useRefundOrder = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, ...refund }: { id: string; method: PaymentMethod; amount: number; reason: string; reference?: string }) => {
+            const { data } = await api.post<Order>(`/orders/${id}/refunds`, refund);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+            queryClient.invalidateQueries({ queryKey: ['store-stats'] });
+        },
+    });
+};
+
+/** Take an item, or a whole deal, off an open order. */
+export const useVoidLine = () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ id, ...line }: { id: string; order_item_id?: string; order_deal_id?: string; reason: string }) => {
+            const { data } = await api.post<Order>(`/orders/${id}/void-line`, line);
             return data;
         },
         onSuccess: () => {

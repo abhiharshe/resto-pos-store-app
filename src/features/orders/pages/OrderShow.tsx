@@ -8,6 +8,10 @@ import moment from 'moment';
 import BillActions from '../components/BillActions';
 import OrderStatusActions from '../components/OrderStatusActions';
 import OrderTableInfo from '../components/OrderTableInfo';
+import VoidLineModal, { type VoidTarget } from '../components/VoidLineModal';
+import { useHasPermission } from '../../../hooks/usePermission';
+import { useAppSelector } from '../../../app/hooks';
+import { useState } from 'react';
 import { formatCurrencySymbol } from '../../../utils/currency';
 
 const OrderShow = () => {
@@ -19,6 +23,24 @@ const OrderShow = () => {
 
     const { data: order, isLoading } = useOrder(id || '');
     const standaloneItems = order?.items.filter(item => !item.order_deal_id) || [];
+
+    const [voiding, setVoiding] = useState<VoidTarget | null>(null);
+    const mayVoid = useHasPermission('orders:void');
+    const role = useAppSelector((state) => state.auth.user?.role);
+    // The server enforces all of this; here it only decides which buttons to show
+    const isEditable = !!order && !['COMPLETED', 'CANCELLED'].includes(order.status)
+        && !order.invoice_number && order.payment_status !== 'PAID' && role !== 'KITCHEN';
+    const lineCount = order?.items.length ?? 0;
+    const canVoid = (items: { status: string }[]) => {
+        const started = ['PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(order?.status ?? '')
+            || items.some((i) => i.status !== 'PENDING');
+        return isEditable && items.length < lineCount && (mayVoid || !started);
+    };
+    const voidButton = (target: VoidTarget) => (
+        <button type="button" onClick={() => setVoiding(target)} className="text-xs font-semibold text-red-500 hover:underline">
+            Void
+        </button>
+    );
 
     if (isLoading) {
         return (
@@ -64,6 +86,7 @@ const OrderShow = () => {
                     <BillActions order={order} />
                 </div>
             </div>
+            {voiding && <VoidLineModal orderId={order.id} target={voiding} onClose={() => setVoiding(null)} />}
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                 {/* Main Content: Items */}
@@ -90,6 +113,7 @@ const OrderShow = () => {
                                             <p className="font-black text-neutral-900 dark:text-white leading-none">
                                                 <span className='text-xs me-1'>{currency}</span>{deal.total_price.toFixed(2)}
                                             </p>
+                                            {canVoid(deal.items) && voidButton({ order_deal_id: deal.id, label: deal.deal_name })}
                                             <p className="text-[10px] text-zinc-400 font-semibold uppercase tracking-tight line-through mt-1">
                                                 Regular {currency}{deal.items.reduce((acc, i) => acc + i.unit_price * i.quantity, 0).toFixed(2)}
                                             </p>
@@ -162,6 +186,7 @@ const OrderShow = () => {
                                         <div className="mt-2 text-right">
                                             <StatusBadge status={item.status} className="scale-75 origin-right" />
                                         </div>
+                                        {canVoid([item]) && voidButton({ order_item_id: item.id, label: `${item.quantity} × ${item.name}` })}
                                     </div>
                                 </div>
                             ))}
@@ -174,6 +199,24 @@ const OrderShow = () => {
                             )}
                         </div>
                     </div>
+
+                    {!!order.voids?.length && (
+                        <div className="rounded-2xl p-4 border border-red-100 dark:border-red-900/40">
+                            <h3 className="font-semibold uppercase tracking-wider text-xs text-zinc-400 mb-2">Voided</h3>
+                            <ul className="space-y-2">
+                                {order.voids.map((v) => (
+                                    <li key={v.id} className="flex justify-between gap-3 text-sm">
+                                        <span className="text-zinc-500">
+                                            <span className="line-through">{v.quantity} × {v.name}</span>
+                                            <span className="text-xs"> · {v.reason}{v.was_in_kitchen ? ' · kitchen had started' : ''}
+                                                {v.created_at ? ` · ${moment(v.created_at).format('h:mm A')}` : ''}</span>
+                                        </span>
+                                        <span className="font-semibold text-red-500">{currency}{v.amount.toFixed(2)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
 
                     {/* Summary / Internal Info */}
                     <div className="bg-neutral-50 dark:bg-mauve-900/50 rounded-2xl p-6 border border-mauve-200 dark:border-mauve-800">
@@ -225,9 +268,10 @@ const OrderShow = () => {
                                 <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                                     <p className="text-[10px] font-semibold text-zinc-400 uppercase">Method</p>
                                     <p className="text-sm font-semibold text-neutral-900 dark:text-white">
-                                        {order.payments?.length
-                                            ? [...new Set(order.payments.map((p) => PAYMENT_METHOD_LABELS[p.method]))].join(' + ')
-                                            : order.payment_method}
+                                        {(() => {
+                                            const paid = [...new Set((order.payments ?? []).filter((p) => p.amount > 0).map((p) => PAYMENT_METHOD_LABELS[p.method]))];
+                                            return paid.length ? paid.join(' + ') : order.payment_method;
+                                        })()}
                                     </p>
                                 </div>
                                 <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
@@ -242,7 +286,8 @@ const OrderShow = () => {
                                     {order.payments.map((p) => (
                                         <li key={p.id} className="flex justify-between gap-2 text-sm">
                                             <span className="text-zinc-500">
-                                                {PAYMENT_METHOD_LABELS[p.method]}
+                                                {p.amount < 0 ? 'Refund · ' : ''}{PAYMENT_METHOD_LABELS[p.method]}
+                                                {p.refund_reason && <span className="text-xs"> · {p.refund_reason}</span>}
                                                 {p.reference && <span className="text-xs"> · {p.reference}</span>}
                                                 {p.created_at && <span className="text-xs"> · {moment(p.created_at).format('h:mm A')}</span>}
                                             </span>

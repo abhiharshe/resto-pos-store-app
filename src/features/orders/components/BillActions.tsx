@@ -8,6 +8,8 @@ import { Order, useGenerateBill } from '../api/ordersApi';
 import PrintSlip, { PaperWidth } from '../print/PrintSlip';
 import { BillSlip, KitchenSlip } from '../print/slips';
 import TakePaymentModal from './TakePaymentModal';
+import RefundModal from './RefundModal';
+import { useHasPermission } from '../../../hooks/usePermission';
 
 const WIDTH_KEY = 'receiptWidth'; // each counter has its own printer
 
@@ -18,6 +20,8 @@ const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }>
     const { data: settings } = useGetSettingsQuery();
     const generateBill = useGenerateBill();
     const [paying, setPaying] = useState(false);
+    const [refunding, setRefunding] = useState(false);
+    const canRefund = useHasPermission('orders:void') && order.status !== 'DRAFT' && (order.amount_paid ?? 0) > 0;
     const [job, setJob] = useState<Job | null>(null);
     const [paper, setPaper] = useState<PaperWidth>(() => (localStorage.getItem(WIDTH_KEY) === '58' ? '58' : '80'));
 
@@ -60,6 +64,11 @@ const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }>
                     Take Payment
                 </Button>
             )}
+            {canRefund && (
+                <Button variant="outline" onClick={() => setRefunding(true)} icon="ri-refund-2-line">
+                    Refund
+                </Button>
+            )}
             <select
                 value={paper}
                 onChange={(e) => choosePaper(e.target.value as PaperWidth)}
@@ -77,6 +86,15 @@ const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }>
                 onPaid={onChange}
                 currency={formatCurrencySymbol(settings?.currency)}
             />
+
+            {refunding && (
+                <RefundModal
+                    order={order}
+                    onClose={() => setRefunding(false)}
+                    onRefunded={onChange}
+                    currency={formatCurrencySymbol(settings?.currency)}
+                />
+            )}
 
             {job && (
                 <PrintSlip paper={paper} onDone={() => setJob(null)}>
