@@ -233,6 +233,9 @@ const SessionLayout = () => {
                                     {canRecipes && (
                                         <NavItem to="/recipes" icon="ri-book-open-line" label="Recipes" isOpen={isSidebarOpen} />
                                     )}
+                                    {(canRecipes || canMenu) && (
+                                        <NavItem to="/inventory" icon="ri-box-3-line" label="Inventory" isOpen={isSidebarOpen} />
+                                    )}
                                 </NavSection>
                             )}
 
@@ -340,6 +343,9 @@ const SessionLayout = () => {
                             )}
                             {canRecipes && (
                                 <NavItem to="/recipes" icon="ri-book-open-line" label="Recipes" isOpen={false} />
+                            )}
+                            {(canRecipes || canMenu) && (
+                                <NavItem to="/inventory" icon="ri-box-3-line" label="Inventory" isOpen={false} />
                             )}
 
                             {/* Menu */}

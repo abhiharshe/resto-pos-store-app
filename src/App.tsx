@@ -46,6 +46,7 @@ import ExpenseList from './features/expenses/pages/ExpenseList';
 import ShiftPage from './features/shifts/pages/ShiftPage';
 import ReportsPage from './features/reports/pages/ReportsPage';
 import AuditLogPage from './features/audit/pages/AuditLogPage';
+import InventoryPage from './features/inventory/pages/InventoryPage';
 import CustomerDetail from './features/customers/pages/CustomerDetail';
 import RecipeList from './features/recipes/pages/RecipeList';
 import Pos from './features/pos/pages/Pos';
@@ -489,6 +490,14 @@ const router = createBrowserRouter([
                 element: (
                     <ProtectedRoute requiredPermission={['permissions:manage', 'reports:view']}>
                         <AuditLogPage />
+                    </ProtectedRoute>
+                ),
+            },
+            {
+                path: 'inventory',
+                element: (
+                    <ProtectedRoute requiredPermission={['recipes:manage', 'menu:manage', 'stores:manage']}>
+                        <InventoryPage />
                     </ProtectedRoute>
                 ),
             },
