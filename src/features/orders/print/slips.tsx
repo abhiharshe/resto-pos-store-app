@@ -1,6 +1,6 @@
 import React from 'react';
 import moment from 'moment';
-import { orderTablesLabel } from '../api/ordersApi';
+import { orderTablesLabel, PAYMENT_METHOD_LABELS } from '../api/ordersApi';
 import type { Order, OrderItem } from '../api/ordersApi';
 import type { GeneralSettings } from './types';
 import { getMediaURL } from '../../../utils/api';
@@ -102,11 +102,28 @@ export const BillSlip: React.FC<BillProps> = ({ order, settings, currency, dupli
                 </>
             )}
             <Rule />
-            <Row left="Payment" right={`${order.payment_method} (${order.payment_status})`} />
-            {order.payment_method === 'CASH' && order.cash_received != null && (
+            {order.payments && order.payments.length > 0 ? (
                 <>
-                    <Row left="Cash received" right={money(order.cash_received)} />
-                    <Row left="Change" right={money(order.change_amount)} />
+                    {order.payments.map((p) => (
+                        <Row key={p.id} left={`Paid ${PAYMENT_METHOD_LABELS[p.method]}`} right={money(p.amount)} />
+                    ))}
+                    {order.cash_received != null && (
+                        <>
+                            <Row left="Cash received" right={money(order.cash_received)} />
+                            <Row left="Change" right={money(order.change_amount)} />
+                        </>
+                    )}
+                    {!!order.balance_due && <Row left="Balance due" right={money(order.balance_due)} bold />}
+                </>
+            ) : (
+                <>
+                    <Row left="Payment" right={`${order.payment_method} (${order.payment_status})`} />
+                    {order.payment_method === 'CASH' && order.cash_received != null && (
+                        <>
+                            <Row left="Cash received" right={money(order.cash_received)} />
+                            <Row left="Change" right={money(order.change_amount)} />
+                        </>
+                    )}
                 </>
             )}
             {bill?.sac_code && <div>SAC: {bill.sac_code}</div>}

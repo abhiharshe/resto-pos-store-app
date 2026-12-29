@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { motion } from "motion/react";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import {
     clearCart,
     setOrderType,
-    setPaymentMode,
     updateCustomerDetails,
     applyCoupon,
     removeCoupon,
@@ -18,7 +17,9 @@ import { useCreateOrder, useOrderPreview } from "../api/posApi";
 import { toOrderPayload } from "../utils/orderPayload";
 import BillLines from "./BillLines";
 import BillActions from "../../orders/components/BillActions";
-import type { Order } from "../../orders/api/ordersApi";
+import type { Order, PaymentCreate } from "../../orders/api/ordersApi";
+import TenderEntry from "../../orders/components/TenderEntry";
+import { tendersTotal } from "../../orders/utils/payments";
 import { useValidateCoupon } from "../../coupons/api/couponsApi";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../../../utils/api";
@@ -40,7 +41,6 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
         customerAddress,
         isWalkIn,
         orderType,
-        paymentMode,
         couponCode: appliedCouponCode,
         selectedStoreId,
         deliveryDistanceKm,
@@ -52,8 +52,9 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     const [typedDistance, setDistanceKm] = useState<string | null>(null);
     const distanceKm = typedDistance ?? String(deliveryDistanceKm ?? 5);
 
-    const [cashReceived, setCashReceived] = useState<string>("");
-    const [change, setChange] = useState<number>(0);
+    // Tenders count only for the total they were taken against; a new total means taking them again
+    const [taken, setTaken] = useState<{ total: number; tenders: PaymentCreate[] }>({ total: 0, tenders: [] });
+    const [pendingTender, setPendingTender] = useState<PaymentCreate | null>(null);
     const [couponInput, setCouponInput] = useState<string>("");
     const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
     const [touched, setTouched] = useState({ name: false, phone: false, address: false, distance: false });
@@ -76,10 +77,11 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     const isFormValid = !errors.name && !errors.phone && !errors.address && !errors.distance;
     const validateCouponMutation = useValidateCoupon();
 
-    useEffect(() => {
-        const received = parseFloat(cashReceived) || 0;
-        setChange(effectiveTotal > 0 ? Math.max(0, received - effectiveTotal) : 0);
-    }, [cashReceived, effectiveTotal]);
+    const tenders = taken.total === effectiveTotal ? taken.tenders : [];
+    const setTenders = (next: PaymentCreate[]) => setTaken({ total: effectiveTotal, tenders: next });
+    const payments = pendingTender ? [...tenders, pendingTender] : tenders;
+    const paying = tendersTotal(payments);
+    const due = Math.max(0, Math.round((effectiveTotal - paying) * 100) / 100);
 
     const handleApplyCoupon = async () => {
         if (!couponInput.trim()) return;
@@ -108,7 +110,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
 
     const finish = () => {
         setPlacedOrder(null);
-        setCashReceived("");
+        setTenders([]);
+        setPendingTender(null);
         setShowErrors(false);
         setTouched({ name: false, phone: false, address: false, distance: false });
         onClose();
@@ -121,10 +124,14 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                     <i className="ri-checkbox-circle-fill text-5xl text-emerald-500"></i>
                     <h2 className="text-xl font-black text-neutral-900 dark:text-white">Order {placedOrder.order_number} placed</h2>
                     <p className="text-3xl font-black text-indigo-600 dark:text-indigo-400">₹{placedOrder.total_amount.toFixed(2)}</p>
-                    {placedOrder.payment_method === 'CASH' && (
-                        <p className="text-lg font-semibold text-neutral-900 dark:text-white">Change ₹{(placedOrder.change_amount ?? 0).toFixed(2)}</p>
+                    {!!placedOrder.change_amount && (
+                        <p className="text-lg font-semibold text-neutral-900 dark:text-white">Change ₹{placedOrder.change_amount.toFixed(2)}</p>
                     )}
-                    <p className="text-sm text-gray-500">Payment {placedOrder.payment_status.toLowerCase()}</p>
+                    <p className="text-sm text-gray-500">
+                        {placedOrder.payment_status === 'PAID'
+                            ? 'Paid in full'
+                            : `₹${(placedOrder.balance_due ?? placedOrder.total_amount).toFixed(2)} still to pay`}
+                    </p>
                     <div className="flex justify-center">
                         <BillActions order={placedOrder} onChange={setPlacedOrder} />
                     </div>
@@ -144,17 +151,8 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
             return;
         }
 
-        if (paymentMode === 'CASH' && (parseFloat(cashReceived) || 0) < effectiveTotal) {
-            toast.error("Insufficient cash received");
-            return;
-        }
-
         try {
-            const receivedVal = parseFloat(cashReceived) || 0;
-            const orderData = {
-                ...toOrderPayload(cart),
-                cash_received: paymentMode === 'CASH' ? receivedVal : undefined,
-            };
+            const orderData = { ...toOrderPayload(cart), payments };
 
             const placed = await createOrderMutation.mutateAsync(orderData);
             setPlacedOrder(placed as unknown as Order);
@@ -167,8 +165,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
         }
     };
 
-    const isInsufficientCash = paymentMode === 'CASH' && (parseFloat(cashReceived) || 0) < effectiveTotal;
-    const isPayDisabled = !isTotalReady || (showErrors && !isFormValid) || (paymentMode === 'CASH' && isInsufficientCash);
+    const isPayDisabled = !isTotalReady || (showErrors && !isFormValid);
 
     return (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-400/30 dark:bg-slate-900/30 backdrop-blur-sm p-4">
@@ -298,26 +295,18 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                             </div>
                         </section>
 
-                        {/* Payment Mode */}
+                        {/* Payment: one or more tenders */}
                         <section className="space-y-4">
                             <h3 className="text-sm font-semibold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                                <i className="ri-bank-card-line"></i> Payment Mode
+                                <i className="ri-bank-card-line"></i> Payment
                             </h3>
-                            <div className="flex gap-4">
-                                {(['CASH', 'ONLINE', 'CARD'] as const).map((mode) => (
-                                    <button
-                                        key={mode}
-                                        onClick={() => dispatch(setPaymentMode(mode))}
-                                        className={`flex-1 flex items-center justify-center gap-3 p-4 rounded-2xl border-2 transition-all ${paymentMode === mode
-                                            ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400'
-                                            : 'border-zinc-50 dark:border-mauve-800 hover:border-zinc-100 dark:hover:border-zinc-700'
-                                            }`}
-                                    >
-                                        <i className={mode === 'CASH' ? 'ri-money-dollar-circle-line text-xl' : 'ri-bank-card-2-line text-xl'}></i>
-                                        <span className="font-semibold capitalize">{mode.toLowerCase()}</span>
-                                    </button>
-                                ))}
-                            </div>
+                            <TenderEntry
+                                balance={effectiveTotal}
+                                tenders={tenders}
+                                onChange={setTenders}
+                                onPendingChange={setPendingTender}
+                            />
+                            <p className="text-xs text-gray-400">Split the bill by adding several payments. Leave it empty to take payment later.</p>
                         </section>
                     </div>
 
@@ -360,38 +349,6 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                                     )}
                                 </div>
                             </div>
-
-                            {/* Cash Handling */}
-                            {paymentMode === 'CASH' && (
-                                <motion.div
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    className="space-y-4 pt-4 border-t border-zinc-100 dark:border-mauve-800 overflow-hidden"
-                                >
-                                    <div className="space-y-1.5">
-                                        <label className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-tighter">Cash Received</label>
-                                        <div className="relative">
-                                            <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 font-semibold">₹</span>
-                                            <input
-                                                type="number"
-                                                placeholder="0.00"
-                                                autoFocus
-                                                value={cashReceived}
-                                                onChange={(e) => setCashReceived(e.target.value)}
-                                                className="w-full pl-11 pr-4 py-4 bg-white dark:bg-neutral-800 border-2 border-indigo-50 dark:border-indigo-900/40 rounded-xl outline-none text-xl font-black focus:border-indigo-500 transition-all shadow-inner"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="flex justify-between items-center p-4 bg-white dark:bg-neutral-800 rounded-2xl border-2 border-dashed border-zinc-100 dark:border-mauve-800">
-                                        <div>
-                                            <p className="text-[10px] font-semibold text-gray-400 uppercase">Change Back</p>
-                                            <p className={`text-2xl font-black ${change > 0 ? 'text-green-600' : 'text-gray-300 dark:text-gray-600'}`}>₹{change.toFixed(2)}</p>
-                                        </div>
-                                        <i className={`ri-hand-coin-line text-3xl ${change > 0 ? 'text-green-500' : 'text-gray-200 dark:text-gray-700'}`}></i>
-                                    </div>
-                                </motion.div>
-                            )}
                         </div>
 
                         {/* Pay Button */}
@@ -408,14 +365,15 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
                                     </>
                                 ) : (
                                     <>
-                                        {paymentMode === 'CASH' ? <i className="ri-wallet-3-line mr-2"></i> : <i className="ri-bank-card-line mr-2"></i>}
-                                        Pay & Place Order
+                                        <i className="ri-wallet-3-line mr-2"></i>
+                                        {payments.length === 0
+                                            ? 'Place Order · pay later'
+                                            : due > 0
+                                                ? `Pay ₹${paying.toFixed(2)} · ₹${due.toFixed(2)} due`
+                                                : 'Pay & Place Order'}
                                     </>
                                 )}
                             </Button>
-                            {isInsufficientCash && (
-                                <p className="text-center text-[10px] text-red-500 font-semibold mt-2 uppercase tracking-tighter">Insufficient cash received</p>
-                            )}
                         </div>
                     </div>
                 </div>

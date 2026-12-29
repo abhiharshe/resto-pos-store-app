@@ -33,7 +33,7 @@ const OrderStatusActions: React.FC<{ order: Order }> = ({ order }) => {
     const forward = allowed.filter((s) => s !== 'CANCELLED');
     const isDraft = order.status === 'DRAFT';
     // Cancelling a billed or paid order is a void and needs a manager
-    const isVoid = !!order.invoice_number || order.payment_status === 'PAID';
+    const isVoid = !!order.invoice_number || order.payment_status === 'PAID' || !!order.payments?.length;
     const canCancel = allowed.includes('CANCELLED') && role !== 'KITCHEN';
     const cancelBlocked = isVoid && !canVoid;
     const reasonRequired = !isDraft;

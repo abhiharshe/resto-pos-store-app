@@ -94,6 +94,28 @@ export interface Order {
     reservation_id?: string | null;
     covers?: number | null;
     tables?: OrderTableRef[];
+    payments?: Payment[];
+    amount_paid?: number;
+    balance_due?: number;
+}
+
+export type PaymentMethod = 'CASH' | 'CARD' | 'ONLINE';
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = { CASH: 'Cash', CARD: 'Card', ONLINE: 'UPI / Online' };
+
+/** One tender. For cash, tendered is what the guest handed over. */
+export interface PaymentCreate {
+    method: PaymentMethod;
+    amount: number;
+    tendered?: number;
+    reference?: string;
+}
+
+export interface Payment extends PaymentCreate {
+    id: string;
+    change?: number | null;
+    received_by_id?: string | null;
+    created_at?: string | null;
 }
 
 export interface OrderFilters {
@@ -168,11 +190,12 @@ export const useGenerateBill = () => {
     });
 };
 
-export const useMarkPaid = () => {
+/** Take payment for a placed order, in one or more tenders. */
+export const useAddPayments = () => {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: async (id: string) => {
-            const { data } = await api.patch<Order>(`/orders/${id}`, { payment_status: 'PAID' });
+        mutationFn: async ({ id, payments }: { id: string; payments: PaymentCreate[] }) => {
+            const { data } = await api.post<Order>(`/orders/${id}/payments`, { payments });
             return data;
         },
         onSuccess: () => {

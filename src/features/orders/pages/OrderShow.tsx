@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useOrder } from '../api/ordersApi';
+import { useOrder, PAYMENT_METHOD_LABELS } from '../api/ordersApi';
 import IconButton from '../../../components/common/IconButton';
 import { Button } from '../../../components/common/Button';
 import { StatusBadge } from '../../../components/common/StatusBadge';
@@ -224,7 +224,11 @@ const OrderShow = () => {
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                                     <p className="text-[10px] font-semibold text-zinc-400 uppercase">Method</p>
-                                    <p className="text-sm font-semibold text-neutral-900 dark:text-white">{order.payment_method}</p>
+                                    <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+                                        {order.payments?.length
+                                            ? [...new Set(order.payments.map((p) => PAYMENT_METHOD_LABELS[p.method]))].join(' + ')
+                                            : order.payment_method}
+                                    </p>
                                 </div>
                                 <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">
                                     <p className="text-[10px] font-semibold text-zinc-400 uppercase">Status</p>
@@ -233,6 +237,26 @@ const OrderShow = () => {
                                     </p>
                                 </div>
                             </div>
+                            {!!order.payments?.length && (
+                                <ul className="space-y-1.5 pt-2 border-t border-zinc-100 dark:border-mauve-800">
+                                    {order.payments.map((p) => (
+                                        <li key={p.id} className="flex justify-between gap-2 text-sm">
+                                            <span className="text-zinc-500">
+                                                {PAYMENT_METHOD_LABELS[p.method]}
+                                                {p.reference && <span className="text-xs"> · {p.reference}</span>}
+                                                {p.created_at && <span className="text-xs"> · {moment(p.created_at).format('h:mm A')}</span>}
+                                            </span>
+                                            <span className="font-semibold text-neutral-900 dark:text-white">{currency}{p.amount.toFixed(2)}</span>
+                                        </li>
+                                    ))}
+                                    {!!order.balance_due && (
+                                        <li className="flex justify-between text-sm font-semibold text-amber-600">
+                                            <span>Still owed</span>
+                                            <span>{currency}{order.balance_due.toFixed(2)}</span>
+                                        </li>
+                                    )}
+                                </ul>
+                            )}
                             {order.payment_method === 'CASH' && (order.cash_received != null || order.change_amount != null || order.change != null) && (
                                 <div className="grid grid-cols-2 gap-4 pt-2 border-t border-zinc-100 dark:border-mauve-800">
                                     <div className="p-3 bg-neutral-50 dark:bg-neutral-800/50 rounded-xl">

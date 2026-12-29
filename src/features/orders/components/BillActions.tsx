@@ -4,19 +4,20 @@ import { Button } from '../../../components/common/Button';
 import { useGetSettingsQuery } from '../../settings/api/settingsApi';
 import { getApiErrorMessage } from '../../../utils/api';
 import { formatCurrencySymbol } from '../../../utils/currency';
-import { Order, useGenerateBill, useMarkPaid } from '../api/ordersApi';
+import { Order, useGenerateBill } from '../api/ordersApi';
 import PrintSlip, { PaperWidth } from '../print/PrintSlip';
 import { BillSlip, KitchenSlip } from '../print/slips';
+import TakePaymentModal from './TakePaymentModal';
 
 const WIDTH_KEY = 'receiptWidth'; // each counter has its own printer
 
 type Job = { kind: 'bill'; order: Order; duplicate: boolean } | { kind: 'kitchen'; order: Order };
 
-/** Print Bill, Kitchen Ticket and Mark as Paid for one order. */
+/** Print Bill, Kitchen Ticket and Take Payment for one order. */
 const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }> = ({ order, onChange }) => {
     const { data: settings } = useGetSettingsQuery();
     const generateBill = useGenerateBill();
-    const markPaid = useMarkPaid();
+    const [paying, setPaying] = useState(false);
     const [job, setJob] = useState<Job | null>(null);
     const [paper, setPaper] = useState<PaperWidth>(() => (localStorage.getItem(WIDTH_KEY) === '58' ? '58' : '80'));
 
@@ -32,15 +33,6 @@ const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }>
             setJob({ kind: 'bill', order: billed, duplicate: false });
         } catch (error) {
             toast.error(getApiErrorMessage(error, 'Could not create the bill'));
-        }
-    };
-
-    const handlePaid = async () => {
-        try {
-            onChange?.(await markPaid.mutateAsync(order.id));
-            toast.success('Marked as paid');
-        } catch (error) {
-            toast.error(getApiErrorMessage(error, 'Could not mark as paid'));
         }
     };
 
@@ -64,8 +56,8 @@ const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }>
                 </Button>
             )}
             {isOpen && order.payment_status !== 'PAID' && (
-                <Button variant="outline" onClick={handlePaid} isLoading={markPaid.isPending} icon="ri-check-line">
-                    Mark as Paid
+                <Button variant="outline" onClick={() => setPaying(true)} icon="ri-wallet-3-line">
+                    Take Payment
                 </Button>
             )}
             <select
@@ -77,6 +69,14 @@ const BillActions: React.FC<{ order: Order; onChange?: (order: Order) => void }>
                 <option value="80">80 mm</option>
                 <option value="58">58 mm</option>
             </select>
+
+            <TakePaymentModal
+                order={order}
+                isOpen={paying}
+                onClose={() => setPaying(false)}
+                onPaid={onChange}
+                currency={formatCurrencySymbol(settings?.currency)}
+            />
 
             {job && (
                 <PrintSlip paper={paper} onDone={() => setJob(null)}>

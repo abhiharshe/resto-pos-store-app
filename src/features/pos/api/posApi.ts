@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import api from "../../../utils/api";
+import type { PaymentCreate } from "../../orders/api/ordersApi";
 
 export interface SelectedAddon {
     id: string;
@@ -137,6 +138,7 @@ export interface OrderCreate {
     combined_table_ids?: string[];
     covers?: number;
     replaces_order_id?: string;
+    payments?: PaymentCreate[];
 }
 
 export interface OrderResponse {
