@@ -11,6 +11,9 @@ export interface OrderItem {
     unit_price: number;
     subtotal: number;
     status: string;
+    station_id?: string | null;
+    started_at?: string | null;
+    ready_at?: string | null;
     addons: { id: string; addon_id: string; price: number; name: string }[];
     order_deal_id?: string;
     deal_selection_group_id?: string;

@@ -24,6 +24,8 @@ export interface MenuItemProps {
     description?: string;
     variants: MenuItemVariant[];
     is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
     images?: { id: string; image_url: string; menu_item_id: number }[],
     addon_groups?: { id: string; name: string; min_selection: number; max_selection: number; max_quantity_per_addon?: number; addons: { id: string; name: string; price: number }[] }[],
     category?: {
@@ -32,12 +34,16 @@ export interface MenuItemProps {
         name: string;
         image_url?: string;
         is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
         menu?: {
             id: string;
             title: string;
             serving_from: string;
             serving_to: string;
             is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
         };
     };
 }
@@ -48,6 +54,8 @@ export interface MenuCategoryProps {
     name: string;
     image_url?: string;
     is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
     items?: {
         id: string;
         name: string;
@@ -64,6 +72,8 @@ export interface MenuProps {
     serving_from: string;
     serving_to: string;
     is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
     categories?: MenuCategoryProps[];
 }
 
@@ -93,6 +103,8 @@ export interface Deal {
     title: string;
     description?: string;
     is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
     images: { id: string; image_url: string }[];
     store_prices: { id: string; store_id: string; price: number }[];
     selection_groups: DealSelectionGroup[];
@@ -172,6 +184,8 @@ export interface StoreResponse {
     address?: string;
     phone?: string;
     is_active: boolean;
+    is_available?: boolean;
+    station_id?: string | null;
 }
 
 export const useStoreFrontMenus = () => {

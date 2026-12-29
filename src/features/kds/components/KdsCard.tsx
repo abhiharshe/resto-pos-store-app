@@ -11,6 +11,9 @@ import toast from 'react-hot-toast';
 interface KdsCardProps {
     order: Order;
     onViewDetails: (order: Order) => void;
+    warnMinutes?: number;
+    urgentMinutes?: number;
+    stationId?: string;
 }
 
 // Cooks must see add-ons on the card itself, not behind a tap
@@ -21,16 +24,18 @@ const AddonLines = ({ addons }: { addons: Order['items'][number]['addons'] }) =>
         </span>
     ) : null;
 
-export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails }) => {
+export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails, warnMinutes = 10, urgentMinutes = 20, stationId }) => {
     const updateItemStatus = useUpdateOrderItemStatus();
     const updateOrderStatus = useUpdateOrderStatus();
     const [elapsedTime, setElapsedTime] = useState<string>('');
+    const [elapsedMinutes, setElapsedMinutes] = useState<number>(0);
 
     useEffect(() => {
         const calculateElapsed = () => {
             const now = moment();
             const created = moment(order.created_at);
             const diff = moment.duration(now.diff(created));
+            setElapsedMinutes(Math.floor(diff.asMinutes()));
             const hours = Math.floor(diff.asHours());
             const minutes = diff.minutes();
             const seconds = diff.seconds();
@@ -129,7 +134,11 @@ export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails }) => {
                         </span>
                         <StatusBadge status={order.order_type} />
                     </div>
-                    <div className="text-xs text-neutral-500 dark:text-neutral-400 flex items-center gap-1">
+                    <div className={`text-xs font-semibold flex items-center gap-1 px-1.5 py-0.5 rounded w-fit ${elapsedMinutes >= urgentMinutes
+                        ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300'
+                        : elapsedMinutes >= warnMinutes
+                            ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300'
+                            : 'text-neutral-500 dark:text-neutral-400'}`}>
                         <i className="ri-time-line"></i>
                         {elapsedTime}
                     </div>
@@ -186,7 +195,7 @@ export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails }) => {
                 ))}
 
                 {/* Standalone Items */}
-                {order.items.filter(item => !item.order_deal_id).map((item) => (
+                {order.items.filter(item => !item.order_deal_id && (!stationId || item.station_id === stationId)).map((item) => (
                     <div key={item.id} className="flex justify-between items-center gap-2 group">
                         <div className="flex-grow min-w-0">
                             <div className="flex items-center gap-2">

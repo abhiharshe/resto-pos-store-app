@@ -3,7 +3,9 @@ import defaultMenuItemImage from "../../../assets/img/default/menu-item.png";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { addToCart, decrementQuantity, incrementQuantity } from "../slices/cartSlice";
 import moment from "moment";
+import toast from "react-hot-toast";
 import { getMediaURL } from "../../../utils/api";
+import { useToggleItemAvailability } from "../../kds/api/kitchenApi";
 
 interface ItemCardProps {
     item: MenuItemProps;
@@ -12,6 +14,8 @@ interface ItemCardProps {
 
 const ItemCard = ({ item, onSelect }: ItemCardProps) => {
     const dispatch = useAppDispatch();
+    const toggleAvailability = useToggleItemAvailability();
+    const soldOut = item.is_available === false;
 
     // For items WITHOUT addons AND exactly 1 variant, we can find them in the cart easily by ID
     const { items, selectedStoreId } = useAppSelector((state) => state.cart);
@@ -31,6 +35,7 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
     };
 
     const handleAddClick = () => {
+        if (soldOut) return;
         if (!selectedStoreId) {
             alert("Please select a store first!");
             return;
@@ -57,7 +62,7 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
     return (
         <div
             onClick={handleAddClick}
-            className="group border border-mauve-200 dark:border-mauve-800 rounded-lg p-3 flex flex-col gap-3 cursor-pointer transition-all duration-300 hover:shadow-xl hover:shadow-indigo-50 dark:hover:shadow-none bg-white dark:bg-mauve-900 border-opacity-60 relative overflow-hidden"
+            className={`group border border-mauve-200 dark:border-mauve-800 rounded-lg p-3 flex flex-col gap-3 transition-all duration-300 bg-white dark:bg-mauve-900 border-opacity-60 relative overflow-hidden ${soldOut ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:shadow-xl hover:shadow-indigo-50 dark:hover:shadow-none'}`}
         >
             <div className="flex flex-row gap-4">
                 <div className="w-24 h-24 rounded-2xl p-2 bg-neutral-50 dark:bg-neutral-800 flex items-center justify-center overflow-hidden border border-zinc-100 dark:border-mauve-800">
@@ -84,8 +89,12 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
                 </div>
             </div>
 
-            <div className="flex flex-row items-center justify-between mt-auto pt-1">
-                {requiresModal ? (
+            <div className="flex flex-row items-center justify-between mt-auto pt-1 gap-2">
+                {soldOut ? (
+                    <div className="flex items-center gap-1 text-[8px] font-black text-red-600 uppercase tracking-widest bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full">
+                        Sold Out
+                    </div>
+                ) : requiresModal ? (
                     <div className="flex items-center gap-1 text-[8px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest bg-indigo-50 dark:bg-indigo-900/20 px-2 py-0.5 rounded-full">
                         <i className="ri-equalizer-line"></i>
                         Customizable
@@ -97,6 +106,22 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
                     </div>
                 )}
 
+                <button
+                    type="button"
+                    onClick={async (e) => {
+                        e.stopPropagation();
+                        try {
+                            await toggleAvailability.mutateAsync({ itemId: item.id, is_available: soldOut });
+                            toast.success(soldOut ? 'Marked back in stock' : 'Marked sold out');
+                        } catch {
+                            toast.error('Could not update availability');
+                        }
+                    }}
+                    className="text-[10px] font-bold px-2 py-1 rounded-lg border border-zinc-200 dark:border-mauve-800 text-zinc-500 hover:text-neutral-900 dark:hover:text-white"
+                    title={soldOut ? 'Mark available' : 'Mark sold out (86)'}
+                >
+                    {soldOut ? 'Back' : '86'}
+                </button>
                 <div className="ml-auto">
                     {!requiresModal && cartItem ? (
                         <div className="flex items-center gap-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl px-1 py-1 shadow-sm border border-indigo-100 dark:border-indigo-800">

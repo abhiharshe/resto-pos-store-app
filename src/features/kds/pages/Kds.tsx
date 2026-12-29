@@ -11,6 +11,10 @@ import IconButton from '../../../components/common/IconButton';
 import { useNavigate } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../../../app/hooks';
 import { toggleTheme } from '../../ui/slices/uiSlice';
+import { useCreateStation, useDeleteStation, useKitchenStations } from '../api/kitchenApi';
+import { Modal } from '../../../components/common/Modal';
+import { Button } from '../../../components/common/Button';
+import toast from 'react-hot-toast';
 
 const KdsPage: React.FC = () => {
     const navigate = useNavigate();
@@ -20,7 +24,16 @@ const KdsPage: React.FC = () => {
     const queryClient = useQueryClient();
     const { data: stores, isLoading: storesLoading } = useStores();
     const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+    const [stationFilter, setStationFilter] = useState<string>('');
+    const [stationsOpen, setStationsOpen] = useState(false);
+    const [newStationName, setNewStationName] = useState('');
     const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+    const { data: stations = [] } = useKitchenStations(selectedStoreId || undefined);
+    const createStation = useCreateStation();
+    const deleteStation = useDeleteStation();
+    const activeStore = stores?.find(s => s.id === selectedStoreId);
+    const warnMinutes = activeStore?.kds_warn_minutes ?? 10;
+    const urgentMinutes = activeStore?.kds_urgent_minutes ?? 20;
     const [isFullScreen, setIsFullScreen] = useState<boolean>(!!document.fullscreenElement);
 
     // Initial store selection
@@ -57,6 +70,8 @@ const KdsPage: React.FC = () => {
                 const data = JSON.parse(event.data);
                 if (['new_order', 'order_updated', 'order_item_updated'].includes(data.type)) {
                     refresh();
+                } else if (data.type === 'item_availability') {
+                    queryClient.invalidateQueries({ queryKey: ['store-front-menu-items'] });
                 }
             };
             ws.onclose = () => {
@@ -77,8 +92,9 @@ const KdsPage: React.FC = () => {
         if (!orders) return [];
         return orders.filter(order =>
             !['COMPLETED', 'CANCELLED', 'DRAFT', 'OUT_FOR_DELIVERY'].includes(order.status)
+            && (!stationFilter || order.items.some(i => i.station_id === stationFilter))
         ).sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    }, [orders]);
+    }, [orders, stationFilter]);
 
     const handleViewDetails = (order: Order) => {
         setSelectedOrder(order);
@@ -165,6 +181,9 @@ const KdsPage: React.FC = () => {
                         </div>
                     </div>
                     <div className='flex gap-2'>
+                        <Button variant="outline" size="sm" onClick={() => setStationsOpen(true)} icon="ri-layout-grid-line">
+                            Stations
+                        </Button>
                         <IconButton
                             variant="outline"
                             icon={theme === 'light' ? "ri-moon-line text-xl" : "ri-sun-line text-xl"}
@@ -193,6 +212,29 @@ const KdsPage: React.FC = () => {
                 </div>
             </div>
 
+            {/* Station Filter Strip */}
+            {stations.length > 0 && (
+                <div className="bg-white dark:bg-mauve-900 border-b border-mauve-200 dark:border-mauve-800 px-4 py-2 flex gap-2 overflow-x-auto">
+                    <button
+                        type="button"
+                        onClick={() => setStationFilter('')}
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${!stationFilter ? 'bg-emerald-600 text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-zinc-600 dark:text-zinc-300'}`}
+                    >
+                        All Stations
+                    </button>
+                    {stations.map(st => (
+                        <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setStationFilter(st.id)}
+                            className={`px-3 py-1 rounded-full text-xs font-semibold ${stationFilter === st.id ? 'bg-emerald-600 text-white' : 'bg-neutral-100 dark:bg-neutral-800 text-zinc-600 dark:text-zinc-300'}`}
+                        >
+                            {st.name}
+                        </button>
+                    ))}
+                </div>
+            )}
+
             {/* Main Grid */}
             <div className="flex-grow p-4 md:p-6 overflow-y-auto">
                 <div className="mx-auto">
@@ -214,6 +256,9 @@ const KdsPage: React.FC = () => {
                                     key={order.id}
                                     order={order}
                                     onViewDetails={handleViewDetails}
+                                    warnMinutes={warnMinutes}
+                                    urgentMinutes={urgentMinutes}
+                                    stationId={stationFilter || undefined}
                                 />
                             ))}
                         </div>
@@ -237,6 +282,60 @@ const KdsPage: React.FC = () => {
                     order={selectedOrder}
                     onClose={() => setSelectedOrder(null)}
                 />
+            )}
+
+            {stationsOpen && (
+                <Modal isOpen onClose={() => setStationsOpen(false)} title="Kitchen Stations" size="sm">
+                    <div className="space-y-3">
+                        <form
+                            className="flex gap-2"
+                            onSubmit={async (e) => {
+                                e.preventDefault();
+                                if (!newStationName.trim() || !selectedStoreId) return;
+                                try {
+                                    await createStation.mutateAsync({ store_id: selectedStoreId, name: newStationName.trim() });
+                                    setNewStationName('');
+                                    toast.success('Station added');
+                                } catch {
+                                    toast.error('Could not add station');
+                                }
+                            }}
+                        >
+                            <input
+                                type="text"
+                                value={newStationName}
+                                onChange={(e) => setNewStationName(e.target.value)}
+                                placeholder="e.g. Grill, Drinks"
+                                className="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-mauve-800 bg-white dark:bg-neutral-800 text-sm"
+                            />
+                            <Button type="submit" size="sm" isLoading={createStation.isPending}>Add</Button>
+                        </form>
+                        <ul className="space-y-1.5">
+                            {stations.length === 0 ? (
+                                <li className="text-sm text-zinc-500">No stations yet.</li>
+                            ) : stations.map(st => (
+                                <li key={st.id} className="flex items-center justify-between px-3 py-2 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 text-sm font-semibold">
+                                    <span>{st.name}</span>
+                                    <button
+                                        type="button"
+                                        onClick={async () => {
+                                            try {
+                                                await deleteStation.mutateAsync(st.id);
+                                                if (stationFilter === st.id) setStationFilter('');
+                                                toast.success('Station removed');
+                                            } catch {
+                                                toast.error('Could not remove station');
+                                            }
+                                        }}
+                                        className="text-red-500 hover:underline text-xs"
+                                    >
+                                        Remove
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </Modal>
             )}
         </div>
     );

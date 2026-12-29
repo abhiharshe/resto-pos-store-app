@@ -26,6 +26,8 @@ export interface Store {
     has_pos: boolean;
     has_kds: boolean;
     require_open_shift?: boolean;
+    kds_warn_minutes?: number;
+    kds_urgent_minutes?: number;
     is_active: boolean;
     currency?: string;
     maintenance_mode?: boolean;
@@ -58,6 +60,8 @@ export interface StoreFormValues {
     has_pos?: boolean;
     has_kds?: boolean;
     require_open_shift?: boolean;
+    kds_warn_minutes?: number;
+    kds_urgent_minutes?: number;
     is_active?: boolean;
 }
 
