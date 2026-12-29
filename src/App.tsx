@@ -45,6 +45,7 @@ import CustomerList from './features/customers/pages/CustomerList';
 import ExpenseList from './features/expenses/pages/ExpenseList';
 import ShiftPage from './features/shifts/pages/ShiftPage';
 import ReportsPage from './features/reports/pages/ReportsPage';
+import AuditLogPage from './features/audit/pages/AuditLogPage';
 import CustomerDetail from './features/customers/pages/CustomerDetail';
 import RecipeList from './features/recipes/pages/RecipeList';
 import Pos from './features/pos/pages/Pos';
@@ -480,6 +481,14 @@ const router = createBrowserRouter([
                 element: (
                     <ProtectedRoute requiredPermission="reports:view">
                         <ReportsPage />
+                    </ProtectedRoute>
+                ),
+            },
+            {
+                path: 'audit-logs',
+                element: (
+                    <ProtectedRoute requiredPermission={['permissions:manage', 'reports:view']}>
+                        <AuditLogPage />
                     </ProtectedRoute>
                 ),
             },

@@ -135,7 +135,8 @@ const SessionLayout = () => {
     const canAssets = checkUserPermission(user, 'assets:manage');
     const canSettings = checkUserPermission(user, 'settings:manage') || (user?.role === 'STORE_ADMIN' && checkUserPermission(user, 'stores:manage'));
     const canPermissions = checkUserPermission(user, 'permissions:manage');
-    const hasAdminSection = canStores || canApprovals || canUsers || canAssets || canSettings || canPermissions;
+    const canAudit = canPermissions || canReports;
+    const hasAdminSection = canStores || canApprovals || canUsers || canAssets || canSettings || canPermissions || canAudit;
 
     const { data: approvalStats } = useApprovalStats(user?.role === 'SUPER_ADMIN' ? undefined : (user?.store_id || undefined));
 
@@ -302,6 +303,9 @@ const SessionLayout = () => {
                                     {canPermissions && (
                                         <NavItem to="/permissions" icon="ri-shield-keyhole-line" label="Access Control" isOpen={isSidebarOpen} />
                                     )}
+                                    {canAudit && (
+                                        <NavItem to="/audit-logs" icon="ri-history-line" label="Audit Log" isOpen={isSidebarOpen} />
+                                    )}
                                     {canSettings && (
                                         <NavItem to="/settings" icon="ri-equalizer-line" label="Settings" isOpen={isSidebarOpen} />
                                     )}
@@ -394,6 +398,9 @@ const SessionLayout = () => {
                             )}
                             {canPermissions && (
                                 <NavItem to="/permissions" icon="ri-shield-keyhole-line" label="Access" isOpen={false} />
+                            )}
+                            {canAudit && (
+                                <NavItem to="/audit-logs" icon="ri-history-line" label="Audit" isOpen={false} />
                             )}
                             {canSettings && (
                                 <NavItem to="/settings" icon="ri-equalizer-line" label="Settings" isOpen={false} />
