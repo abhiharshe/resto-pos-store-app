@@ -72,11 +72,12 @@ export const flushQueuedOrders = async (
             await removeQueuedOrder(entry.id);
             synced += 1;
         } catch (err: unknown) {
-            // Stop on network outage; keep remaining entries queued
-            if (typeof err === 'object' && err !== null && !('response' in err)) {
+            // Stop on network outage (including Axios errors where response is undefined)
+            const hasResponse = typeof err === 'object' && err !== null && !!(err as { response?: unknown }).response;
+            if (!hasResponse) {
                 break;
             }
-            // Drop permanently rejected client errors? Keep logged and skip
+            // Keep permanently rejected client errors queued for manual review
         }
     }
     return synced;
