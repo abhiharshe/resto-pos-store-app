@@ -126,10 +126,10 @@ export const KdsCard: React.FC<KdsCardProps> = ({ order, onViewDetails, warnMinu
     return (
         <div className="bg-white dark:bg-mauve-900 rounded-xl border border-zinc-100 dark:border-mauve-800 shadow-sm overflow-hidden flex flex-col h-full ring-1 ring-zinc-950/5">
             {/* Header */}
-            <div className="p-4 border-b border-zinc-100 dark:border-mauve-800 bg-neutral-50/50 dark:bg-neutral-800/30 flex justify-between items-start">
-                <div>
-                    <div className="flex items-center gap-2 mb-1">
-                        <span className="text-lg font-semibold text-neutral-900 dark:text-white">
+            <div className="p-4 border-b border-zinc-100 dark:border-mauve-800 bg-neutral-50/50 dark:bg-neutral-800/30 flex justify-between items-start gap-2">
+                <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                        <span className="text-base font-semibold tracking-tight text-neutral-900 dark:text-white whitespace-nowrap">
                             {order.order_number || `#${order.id}`}
                         </span>
                         <StatusBadge status={order.order_type} />

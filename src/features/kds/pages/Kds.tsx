@@ -286,7 +286,7 @@ const KdsPage: React.FC = () => {
 
             {stationsOpen && (
                 <Modal isOpen onClose={() => setStationsOpen(false)} title="Kitchen Stations" size="sm">
-                    <div className="space-y-3">
+                    <div className="p-6 space-y-3">
                         <form
                             className="flex gap-2"
                             onSubmit={async (e) => {

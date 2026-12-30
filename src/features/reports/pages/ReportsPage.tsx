@@ -139,10 +139,10 @@ const ReportsPage: React.FC = () => {
                     <Card>
                         <div className="overflow-x-auto">
                             <table className="w-full text-sm text-left">
-                                <thead className="text-xs uppercase text-zinc-400 border-b"><tr><th className="py-2">Invoice</th><th>Order</th><th className="text-right">Taxable</th><th className="text-right">CGST</th><th className="text-right">SGST</th><th className="text-right">Total</th></tr></thead>
+                                <thead className="text-xs uppercase text-zinc-400 border-b border-zinc-200 dark:border-mauve-800"><tr><th className="py-2">Invoice</th><th>Order</th><th className="text-right">Taxable</th><th className="text-right">CGST</th><th className="text-right">SGST</th><th className="text-right">Total</th></tr></thead>
                                 <tbody>
                                     {tax.data.invoices.map((inv) => (
-                                        <tr key={inv.invoice_number} className="border-b last:border-0"><td className="py-2 font-semibold">{inv.invoice_number}</td><td>{inv.order_number}</td><td className="text-right">{currency}{inv.taxable_value.toFixed(2)}</td><td className="text-right">{currency}{inv.cgst_amount.toFixed(2)}</td><td className="text-right">{currency}{inv.sgst_amount.toFixed(2)}</td><td className="text-right font-semibold">{currency}{inv.total_amount.toFixed(2)}</td></tr>
+                                        <tr key={inv.invoice_number} className="border-b border-zinc-100 dark:border-mauve-800/60 last:border-0"><td className="py-2 font-semibold">{inv.invoice_number}</td><td>{inv.order_number}</td><td className="text-right">{currency}{inv.taxable_value.toFixed(2)}</td><td className="text-right">{currency}{inv.cgst_amount.toFixed(2)}</td><td className="text-right">{currency}{inv.sgst_amount.toFixed(2)}</td><td className="text-right font-semibold">{currency}{inv.total_amount.toFixed(2)}</td></tr>
                                     ))}
                                 </tbody>
                             </table>
@@ -159,7 +159,7 @@ const ReportsPage: React.FC = () => {
                     </div>
                     <Card>
                         {discounts.data.by_code.map((c) => (
-                            <div key={c.code} className="flex justify-between py-1.5 text-sm border-b last:border-0"><span className="font-semibold">{c.code} ({c.uses})</span><span>{currency}{c.total_discount.toFixed(2)}</span></div>
+                            <div key={c.code} className="flex justify-between py-1.5 text-sm border-b border-zinc-100 dark:border-mauve-800/60 last:border-0"><span className="font-semibold">{c.code} ({c.uses})</span><span>{currency}{c.total_discount.toFixed(2)}</span></div>
                         ))}
                     </Card>
                 </div>
@@ -192,7 +192,7 @@ const ReportsPage: React.FC = () => {
                         <Card>
                             <h3 className="text-xs font-semibold uppercase text-zinc-400 mb-2">By Store</h3>
                             {pnl.data.by_store.map((s) => (
-                                <div key={s.store_id} className="flex justify-between py-1.5 text-sm border-b last:border-0">
+                                <div key={s.store_id} className="flex justify-between py-1.5 text-sm border-b border-zinc-100 dark:border-mauve-800/60 last:border-0">
                                     <span className="font-semibold">{s.store_name}</span>
                                     <span className={s.profit >= 0 ? 'text-emerald-600 font-semibold' : 'text-red-500 font-semibold'}>{currency}{s.profit.toFixed(2)}</span>
                                 </div>
@@ -201,7 +201,7 @@ const ReportsPage: React.FC = () => {
                         <Card>
                             <h3 className="text-xs font-semibold uppercase text-zinc-400 mb-2">Expenses by Type</h3>
                             {pnl.data.expenses_by_type.map((e) => (
-                                <div key={e.type} className="flex justify-between py-1.5 text-sm border-b last:border-0"><span>{e.type}</span><span className="font-semibold">{currency}{e.amount.toFixed(2)}</span></div>
+                                <div key={e.type} className="flex justify-between py-1.5 text-sm border-b border-zinc-100 dark:border-mauve-800/60 last:border-0"><span>{e.type}</span><span className="font-semibold">{currency}{e.amount.toFixed(2)}</span></div>
                             ))}
                         </Card>
                     </div>

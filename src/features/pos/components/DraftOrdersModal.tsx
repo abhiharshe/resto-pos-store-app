@@ -16,7 +16,10 @@ interface DraftOrdersModalProps {
 const DraftOrdersModal: React.FC<DraftOrdersModalProps> = ({ isOpen, onClose }) => {
     const dispatch = useAppDispatch();
     const { selectedStoreId, selectedStore, activePromotions } = useAppSelector((state) => state.cart);
-    const { data: drafts, isLoading } = useOrders({ store_id: selectedStoreId || '', status: 'DRAFT' });
+    const { data: drafts, isLoading } = useOrders(
+        { store_id: selectedStoreId || '', status: 'DRAFT' },
+        { enabled: isOpen && !!selectedStoreId }
+    );
     const { data: menuItems } = useStoreFrontMenuItems();
 
     if (!isOpen) return null;

@@ -89,58 +89,58 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
                 </div>
             </div>
 
-            <div className="flex flex-row items-center justify-between mt-auto pt-1 gap-2">
+            <div className="flex flex-wrap items-center justify-between mt-auto pt-1 gap-1.5">
                 {soldOut ? (
-                    <div className="flex items-center gap-1 text-[8px] font-black text-red-600 uppercase tracking-widest bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full">
+                    <div className="flex items-center gap-1 text-[8px] font-black text-red-600 uppercase tracking-widest bg-red-50 dark:bg-red-900/30 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                         Sold Out
                     </div>
                 ) : requiresModal ? (
-                    <div className="flex items-center gap-1 text-[8px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest bg-indigo-50 dark:bg-indigo-900/20 px-2 py-0.5 rounded-full">
+                    <div className="flex items-center gap-1 text-[8px] font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest bg-indigo-50 dark:bg-indigo-900/20 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                         <i className="ri-equalizer-line"></i>
-                        Customizable
+                        Custom
                     </div>
                 ) : (
-                    <div className="flex items-center gap-1 text-[8px] font-black text-zinc-400 uppercase tracking-widest bg-neutral-50 dark:bg-neutral-800 px-2 py-0.5 rounded-full">
+                    <div className="flex items-center gap-1 text-[8px] font-black text-zinc-400 uppercase tracking-widest bg-neutral-50 dark:bg-neutral-800 px-2 py-0.5 rounded-full whitespace-nowrap shrink-0">
                         <i className="ri-check-line"></i>
-                        Standard Item
+                        Standard
                     </div>
                 )}
 
-                <button
-                    type="button"
-                    onClick={async (e) => {
-                        e.stopPropagation();
-                        try {
-                            await toggleAvailability.mutateAsync({ itemId: item.id, is_available: soldOut });
-                            toast.success(soldOut ? 'Marked back in stock' : 'Marked sold out');
-                        } catch {
-                            toast.error('Could not update availability');
-                        }
-                    }}
-                    className="text-[10px] font-bold px-2 py-1 rounded-lg border border-zinc-200 dark:border-mauve-800 text-zinc-500 hover:text-neutral-900 dark:hover:text-white"
-                    title={soldOut ? 'Mark available' : 'Mark sold out (86)'}
-                >
-                    {soldOut ? 'Back' : '86'}
-                </button>
-                <div className="ml-auto">
+                <div className="flex items-center gap-1.5 ml-auto shrink-0">
+                    <button
+                        type="button"
+                        onClick={async (e) => {
+                            e.stopPropagation();
+                            try {
+                                await toggleAvailability.mutateAsync({ itemId: item.id, is_available: soldOut });
+                                toast.success(soldOut ? 'Marked back in stock' : 'Marked sold out');
+                            } catch {
+                                toast.error('Could not update availability');
+                            }
+                        }}
+                        className="text-[10px] font-bold px-2 py-1 rounded-lg border border-zinc-200 dark:border-mauve-800 text-zinc-500 hover:text-neutral-900 dark:hover:text-white whitespace-nowrap shrink-0"
+                        title={soldOut ? 'Mark available' : 'Mark sold out (86)'}
+                    >
+                        {soldOut ? 'Back' : '86'}
+                    </button>
                     {!requiresModal && cartItem ? (
-                        <div className="flex items-center gap-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl px-1 py-1 shadow-sm border border-indigo-100 dark:border-indigo-800">
+                        <div className="flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 rounded-xl px-1 py-1 shadow-sm border border-indigo-100 dark:border-indigo-800 shrink-0">
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     dispatch(decrementQuantity(cartItem.cartId));
                                 }}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-800 text-indigo-600 shadow-sm hover:bg-indigo-600 hover:text-white transition-all transform active:scale-90"
+                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-800 text-indigo-600 shadow-sm hover:bg-indigo-600 hover:text-white transition-all transform active:scale-90"
                             >
                                 <i className="ri-subtract-line font-black"></i>
                             </button>
-                            <span className="font-black text-neutral-900 dark:text-white min-w-4 text-center">{cartItem.quantity}</span>
+                            <span className="font-black text-sm text-neutral-900 dark:text-white min-w-4 text-center">{cartItem.quantity}</span>
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     dispatch(incrementQuantity(cartItem.cartId))
                                 }}
-                                className="w-8 h-8 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-800 text-indigo-600 shadow-sm hover:bg-indigo-600 hover:text-white transition-all transform active:scale-90"
+                                className="w-7 h-7 flex items-center justify-center rounded-lg bg-white dark:bg-neutral-800 text-indigo-600 shadow-sm hover:bg-indigo-600 hover:text-white transition-all transform active:scale-90"
                             >
                                 <i className="ri-add-line font-black"></i>
                             </button>
@@ -151,7 +151,7 @@ const ItemCard = ({ item, onSelect }: ItemCardProps) => {
                                 e.stopPropagation();
                                 handleAddClick();
                             }}
-                            className={`flex items-center gap-2 rounded-xl px-4 py-1.5 font-black text-xs transition-all shadow-sm border-2 border-indigo-100 dark:border-indigo-900 bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 group-active:scale-95`}
+                            className={`flex items-center gap-1 rounded-xl px-3 py-1.5 font-black text-xs transition-all shadow-sm border-2 border-indigo-100 dark:border-indigo-900 bg-white dark:bg-neutral-800 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-600 hover:text-white hover:border-indigo-600 group-active:scale-95 whitespace-nowrap shrink-0`}
                         >
                             <i className={requiresModal ? "ri-equalizer-line" : "ri-add-line"}></i>
                             <span>{requiresModal ? "CONFIGURE" : "ADD"}</span>

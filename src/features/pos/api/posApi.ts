@@ -229,13 +229,14 @@ export const useStoreFrontDeals = (params?: { store_id?: string; q?: string }) =
     });
 };
 
-export const useOrders = (params: { store_id: string; status?: string }) => {
+export const useOrders = (params: { store_id: string; status?: string }, options?: { enabled?: boolean }) => {
     return useQuery({
         queryKey: ['orders', params],
         queryFn: async () => {
             const { data } = await api.get<OrderResponse[]>('orders/', { params });
             return data;
         },
+        enabled: options?.enabled ?? !!params.store_id,
     });
 };
 

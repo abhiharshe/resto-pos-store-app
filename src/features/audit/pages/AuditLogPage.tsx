@@ -59,12 +59,12 @@ const AuditLogPage: React.FC = () => {
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="text-xs uppercase text-zinc-400 border-b">
+                            <thead className="text-xs uppercase text-zinc-400 border-b border-zinc-200 dark:border-mauve-800">
                                 <tr><th className="py-2 pr-3">When</th><th className="py-2 pr-3">Actor</th><th className="py-2 pr-3">Action</th><th className="py-2 pr-3">Entity</th><th className="py-2">Details</th></tr>
                             </thead>
                             <tbody>
                                 {logs.map((l) => (
-                                    <tr key={l.id} className="border-b last:border-0 align-top">
+                                    <tr key={l.id} className="border-b border-zinc-100 dark:border-mauve-800/60 last:border-0 align-top">
                                         <td className="py-2 pr-3 whitespace-nowrap text-zinc-500">{l.created_at ? moment(l.created_at).format('DD MMM, h:mm A') : '-'}</td>
                                         <td className="py-2 pr-3 font-medium">{l.actor_name || 'System'}</td>
                                         <td className="py-2 pr-3 font-bold text-indigo-600">{l.action}</td>

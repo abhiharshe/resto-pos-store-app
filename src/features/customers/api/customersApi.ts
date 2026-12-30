@@ -44,7 +44,7 @@ export const useCustomers = (skip = 0, limit = 100, filters: { full_name?: strin
     });
 };
 
-export const useCustomer = (id: number) => {
+export const useCustomer = (id: string) => {
     return useQuery({
         queryKey: ['customers', id],
         queryFn: async () => {
@@ -55,7 +55,7 @@ export const useCustomer = (id: number) => {
     });
 };
 
-export const useCustomerStats = (id: number) => {
+export const useCustomerStats = (id: string) => {
     return useQuery({
         queryKey: ['customers', id, 'stats'],
         queryFn: async () => {
@@ -66,7 +66,7 @@ export const useCustomerStats = (id: number) => {
     });
 };
 
-export const useCustomerOrders = (id: number, skip = 0, limit = 10) => {
+export const useCustomerOrders = (id: string, skip = 0, limit = 10) => {
     return useQuery({
         queryKey: ['customers', id, 'orders', skip, limit],
         queryFn: async () => {

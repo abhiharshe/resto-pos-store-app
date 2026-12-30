@@ -14,7 +14,7 @@ import LoyaltyCard from '../../loyalty/components/LoyaltyCard';
 const CustomerDetail = () => {
     const { id } = useParams<{ id: string }>();
     const navigate = useNavigate();
-    const customerId = Number(id);
+    const customerId = id || '';
 
     const [orderSkip] = useState(0);
     const orderLimit = 10;

@@ -86,12 +86,12 @@ const InventoryPage: React.FC = () => {
                 ) : (
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
-                            <thead className="text-xs uppercase text-zinc-400 border-b">
+                            <thead className="text-xs uppercase text-zinc-400 border-b border-zinc-200 dark:border-mauve-800">
                                 <tr><th className="py-2">Ingredient</th><th className="text-right">Cost / unit</th><th className="text-right">Stock</th><th className="text-right">Reorder</th><th className="text-right">Actions</th></tr>
                             </thead>
                             <tbody>
                                 {ingredients.map((i) => (
-                                    <tr key={i.id} className="border-b last:border-0">
+                                    <tr key={i.id} className="border-b border-zinc-100 dark:border-mauve-800/60 last:border-0">
                                         <td className="py-2 font-semibold">
                                             {i.name}
                                             {i.is_low_stock && <span className="ml-2 px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-red-100 text-red-700">Low</span>}

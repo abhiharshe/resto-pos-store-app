@@ -69,7 +69,7 @@ export const SystemConfigurationPanel: React.FC<SystemConfigurationPanelProps> =
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h4 className="text-xl font-semibold text-zinc-600 dark:text-white">System Configurtion & Readiness</h4>
+                            <h4 className="text-xl font-semibold text-zinc-600 dark:text-white">System Configuration & Readiness</h4>
                             <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${isAllConfigured
                                 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
                                 : 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300'
