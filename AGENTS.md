@@ -14,7 +14,7 @@ React 19 + TypeScript + Vite SPA: admin dashboard, POS terminal (`/pos`), Kitche
 
 ## Layout
 - `src/App.tsx` — all routes + `ProtectedRoute requiredPermission` guards
-- `src/features/<name>/{api,pages,components,slices}` — feature slices (users, menu, item, category, deals, orders, pos, kds, tables, reservations, coupons, promotions, recipes, approvals, permissions, settings, stores, assets, customers, dashboard, auth)
+- `src/features/<name>/{api,pages,components,slices}` — feature slices (users, menu, item, category, deals, orders, pos, kds, tables, reservations, coupons, promotions, recipes, inventory, shifts, reports, audit, loyalty, expenses, approvals, permissions, settings, stores, assets, customers, dashboard, auth)
 - `src/components/common/` — shared UI primitives; `components/layouts/` — Auth/Session/Pos/Kds layouts
 - `src/utils/api.ts` — axios instance, JWT proactive refresh, `getMediaURL`, `getApiErrorMessage`
 - `src/hooks/usePermission.ts` — `useHasPermission`, `checkUserAnyPermission`
@@ -31,6 +31,6 @@ React 19 + TypeScript + Vite SPA: admin dashboard, POS terminal (`/pos`), Kitche
 
 ## Gotchas
 - Tokens in `localStorage` (`accessToken`, `refreshToken`); `auth.user` (`any`-typed) is set from `GET /users/me` by `AppInitializer.tsx`; `permissions` is empty until that loads.
-- KDS WebSocket URL is derived from `window.location` (hardcodes `localhost:8000` when on localhost) in `features/kds/pages/Kds.tsx`.
-- Cart/promotion/deal math lives in `features/pos/slices/cartSlice.ts`; final totals are also computed server-side (`POST /charges/calculate`).
+- KDS and live-tables WebSocket URLs come from `VITE_APP_API_URL` (via `getBaseURL()` in `utils/api.ts`) with `?token=<accessToken>`.
+- Cart/promotion/deal math in `features/pos/slices/cartSlice.ts` is an instant estimate; authoritative totals come from `POST /orders/preview` and order creation on the server.
 - Both `moment` and `dayjs` installed; prefer `dayjs`.

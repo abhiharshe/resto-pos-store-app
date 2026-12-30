@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { motion } from "motion/react";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import {
@@ -24,6 +24,7 @@ import { useValidateCoupon } from "../../coupons/api/couponsApi";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../../../utils/api";
 import { shiftLabel, useShiftStatus } from "../../shifts/api/shiftsApi";
+import { enqueueOrder } from "../utils/offlineQueue";
 
 interface CheckoutModalProps {
     isOpen: boolean;
@@ -63,6 +64,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     const [pendingTender, setPendingTender] = useState<PaymentCreate | null>(null);
     const [couponInput, setCouponInput] = useState<string>("");
     const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
+    const idempotencyKeyRef = useRef<string>('');
     const [touched, setTouched] = useState({ name: false, phone: false, address: false, distance: false });
     const [showErrors, setShowErrors] = useState(false);
 
@@ -116,6 +118,7 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
     if (!isOpen) return null;
 
     const finish = () => {
+        idempotencyKeyRef.current = '';
         setPlacedOrder(null);
         setTenders([]);
         setPendingTender(null);
@@ -158,21 +161,36 @@ const CheckoutModal: React.FC<CheckoutModalProps> = ({ isOpen, onClose }) => {
             return;
         }
 
-        try {
-            const orderData = {
-                ...toOrderPayload(cart),
-                payments,
-                ...(effectiveShiftId ? { shift_id: effectiveShiftId } : {}),
-            };
+        if (!idempotencyKeyRef.current) {
+            idempotencyKeyRef.current = typeof crypto !== 'undefined' && crypto.randomUUID
+                ? `pos-${crypto.randomUUID()}`
+                : `pos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        }
+        const orderData = {
+            ...toOrderPayload(cart),
+            payments,
+            idempotency_key: idempotencyKeyRef.current,
+            ...(effectiveShiftId ? { shift_id: effectiveShiftId } : {}),
+        };
 
+        try {
             const placed = await createOrderMutation.mutateAsync(orderData);
+            idempotencyKeyRef.current = '';
             setPlacedOrder(placed as unknown as Order);
 
             // A resumed draft was cancelled by the server in the same step (replaces_order_id)
             dispatch(clearCart());
-        } catch (error) {
+        } catch (error: unknown) {
+            const hasResponse = typeof error === 'object' && error !== null && 'response' in error && !!(error as { response?: unknown }).response;
+            if (!hasResponse) {
+                await enqueueOrder(orderData);
+                idempotencyKeyRef.current = '';
+                dispatch(clearCart());
+                toast.success("Offline: order queued and will sync when back online");
+                onClose();
+                return;
+            }
             toast.error(getApiErrorMessage(error, "Failed to place order. Please try again."));
-            console.error("Order placement error:", error);
         }
     };
 

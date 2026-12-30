@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAppSelector } from '../../../app/hooks';
 import { useHasPermission } from '../../../hooks/usePermission';
+import { getBaseURL } from '../../../utils/api';
 import Container from '../../../components/shared/Container';
 import { Select } from '../../../components/common/Select';
 import { useStores } from '../../stores/api/storesApi';
@@ -13,7 +15,8 @@ const ORDER: TableOccupancy[] = ['FREE', 'OCCUPIED', 'RESERVED', 'UNAVAILABLE'];
 /** Live floor view: which tables are free, occupied, reserved or billed right now. */
 const LiveTables: React.FC = () => {
     const navigate = useNavigate();
-    const { user } = useAppSelector((state) => state.auth);
+    const queryClient = useQueryClient();
+    const { user, accessToken } = useAppSelector((state) => state.auth);
     const isSuperAdmin = user?.role === 'SUPER_ADMIN';
     const canOpenOrders = useHasPermission('orders:manage');
     const { data: stores = [] } = useStores();
@@ -21,6 +24,43 @@ const LiveTables: React.FC = () => {
     const storeId = isSuperAdmin ? (pickedStoreId || stores[0]?.id || '') : (user?.store_id || '');
 
     const { data: tables = [], isLoading, dataUpdatedAt } = useLiveTables(storeId, { refetchInterval: 15000 });
+
+    // Real-time table updates via WebSocket (15s poll remains as fallback)
+    useEffect(() => {
+        if (!storeId || !accessToken) return;
+        const apiUrl = new URL(getBaseURL(), window.location.origin);
+        apiUrl.protocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${apiUrl.href}ws/pos/${storeId}?token=${encodeURIComponent(accessToken)}`;
+
+        let ws: WebSocket;
+        let retry: ReturnType<typeof setTimeout>;
+        let closed = false;
+        const refresh = () => queryClient.invalidateQueries({ queryKey: ['live-tables'] });
+
+        const connect = () => {
+            ws = new WebSocket(wsUrl);
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (['table_updated', 'new_order', 'order_updated'].includes(data.type)) {
+                        refresh();
+                    }
+                } catch {
+                    // ignore malformed frames
+                }
+            };
+            ws.onclose = () => {
+                if (!closed) retry = setTimeout(connect, 5000);
+            };
+        };
+        connect();
+
+        return () => {
+            closed = true;
+            clearTimeout(retry);
+            ws.close();
+        };
+    }, [storeId, accessToken, queryClient]);
     const floors = useMemo(() => groupByFloor(tables), [tables]);
     const [floorId, setFloorId] = useState<string | null>(null);
     const activeFloor = floors.find(f => f.id === floorId) || floors[0];
@@ -37,7 +77,7 @@ const LiveTables: React.FC = () => {
                 <div>
                     <h1 className="text-2xl font-semibold text-neutral-900 dark:text-white">Live Tables</h1>
                     <p className="text-sm text-zinc-500">
-                        Updates every 15 seconds{dataUpdatedAt ? ` · last ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ''}
+                        Live updates{dataUpdatedAt ? ` · last ${new Date(dataUpdatedAt).toLocaleTimeString()}` : ''}
                     </p>
                 </div>
                 {isSuperAdmin && (

@@ -150,6 +150,7 @@ export interface OrderCreate {
     combined_table_ids?: string[];
     covers?: number;
     shift_id?: string;
+    idempotency_key?: string;
     replaces_order_id?: string;
     payments?: PaymentCreate[];
 }

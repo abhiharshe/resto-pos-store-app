@@ -92,13 +92,13 @@ api.interceptors.request.use(
             if (!isRefreshing) {
                 isRefreshing = true;
                 try {
-                    console.log('Token expired, attempting proactive refresh...');
+                    if (import.meta.env.DEV) console.log('Token expired, attempting proactive refresh...');
                     const access_token = await requestNewTokens(refreshToken);
                     isRefreshing = false;
                     onRefreshed(access_token);
                     token = access_token;
                 } catch (error) {
-                    console.error('Proactive refresh failed:', error);
+                    if (import.meta.env.DEV) console.error('Proactive refresh failed:', error);
                     isRefreshing = false;
                     onRefreshError(error);
                     store.dispatch(logOut());
@@ -126,12 +126,14 @@ api.interceptors.request.use(
             config.headers.Authorization = `Bearer ${token}`;
         }
 
-        console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+        if (import.meta.env.DEV) {
+            console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+        }
 
         return config;
     },
     (error) => {
-        console.error('Request interceptor error:', error);
+        if (import.meta.env.DEV) console.error('Request interceptor error:', error);
         return Promise.reject(error);
     }
 );
@@ -152,12 +154,12 @@ api.interceptors.response.use(
             }
 
             try {
-                console.log('Caught 401, attempting refresh fallback...');
+                if (import.meta.env.DEV) console.log('Caught 401, attempting refresh fallback...');
                 const access_token = await requestNewTokens(refreshToken);
                 originalRequest.headers.Authorization = `Bearer ${access_token}`;
                 return api(originalRequest);
             } catch (refreshError) {
-                console.error('Fallback refresh failed:', refreshError);
+                if (import.meta.env.DEV) console.error('Fallback refresh failed:', refreshError);
                 store.dispatch(logOut());
                 return Promise.reject(refreshError);
             }

@@ -12,6 +12,9 @@ import { useEffect } from 'react';
 import CustomerDetailsModal from '../components/CustomerDetailsModal';
 import { useActivePromotions } from '../../promotions/api/promotionsApi';
 import { setPromotions } from '../slices/cartSlice';
+import { useCreateOrder } from '../api/posApi';
+import { flushQueuedOrders } from '../utils/offlineQueue';
+import toast from 'react-hot-toast';
 
 
 const Pos = () => {
@@ -29,6 +32,18 @@ const Pos = () => {
     const cartCount = cartItems.reduce((acc: number, item: CartItem) => acc + item.quantity, 0);
 
     const { data: activePromotions } = useActivePromotions(selectedStoreId || undefined);
+    const { mutateAsync: createOrderAsync } = useCreateOrder();
+
+    useEffect(() => {
+        const sync = async () => {
+            if (!navigator.onLine) return;
+            const synced = await flushQueuedOrders((payload) => createOrderAsync(payload));
+            if (synced > 0) toast.success(`Synced ${synced} offline order${synced > 1 ? 's' : ''}`);
+        };
+        sync();
+        window.addEventListener('online', sync);
+        return () => window.removeEventListener('online', sync);
+    }, [createOrderAsync]);
 
     useEffect(() => {
         if (activePromotions) {
