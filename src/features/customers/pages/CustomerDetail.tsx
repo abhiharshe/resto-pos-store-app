@@ -9,6 +9,7 @@ import Card from '../../../components/common/Card';
 import moment from 'moment';
 import { ColumnDef } from '@tanstack/react-table';
 import { Order } from '../../orders/api/ordersApi';
+import LoyaltyCard from '../../loyalty/components/LoyaltyCard';
 
 const CustomerDetail = () => {
     const { id } = useParams<{ id: string }>();
@@ -191,6 +192,7 @@ const CustomerDetail = () => {
                     </Card>
                 </div>
             </div>
+            <LoyaltyCard customerId={id} />
         </div>
     );
 };
